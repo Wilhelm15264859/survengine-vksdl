@@ -1,0 +1,190 @@
+#include "surv/render/common.h"
+#include "render.h"
+
+#include "surv/common.h"
+#include "surv/render/input.h"
+#include "surv/render/window.h"
+
+#include "glad/gl.h"
+
+#include <GLFW/glfw3.h>
+
+#include <stdbool.h>
+#include <string.h>
+#include <stdlib.h>
+
+#define WINDOW_PAYLOAD_MAX 128
+
+static struct Window {
+    GLFWwindow* window;
+    GladGLContext context;
+    void* handlers[INPUT_EVENT_TYPE_MAX];
+    char payload[WINDOW_PAYLOAD_MAX];
+} windows[WINDOW_MAX] = { 0 };
+
+/* WINDOW PAYLOAD */
+/*
+    RENDER_OBJECT_COUNT = (ushort) 0
+*/
+
+
+static window_t last_window = 0;
+
+static GLFWwindow* spawnWindow ( const char* name, unsigned int width, unsigned int height, unsigned int x, unsigned int y ) {
+
+    glfwWindowHint(GLFW_POSITION_X, x);
+    glfwWindowHint(GLFW_POSITION_Y, y);
+
+    GLFWwindow* window = glfwCreateWindow(width, height, name, NULL, NULL);
+    glfwSetKeyCallback(window, renderKeyCallback);
+
+    return window;
+}
+static int preinitWindow( GLFWwindow* realwindow, struct Window* window ) {
+    window->window = realwindow;
+    glfwMakeContextCurrent( realwindow );
+    gladLoaderLoadGLContext ( &window->context );
+    memset ( windows[last_window].handlers, 0, sizeof( void* [INPUT_EVENT_TYPE_MAX] ) );
+    memset ( windows[last_window].payload, 0, WINDOW_PAYLOAD_MAX );
+
+    renderObjectsInit ( (window - windows) );
+
+    return OK;
+}
+int srvWindowSpawn ( window_t* window, const char* name ) {
+    if ( !window && last_window < WINDOW_MAX ) return FAIL;
+    GLFWwindow* win = spawnWindow ( name, DEFAULT_WIDTH, DEFAULT_HEIGHT, 0, 0 );
+    if ( !win ) return FAIL;
+    if (last_window == 0) {
+        glfwMakeContextCurrent ( win );
+    }
+    preinitWindow(win, windows + last_window);
+
+    *window = last_window++;
+    return OK;
+}
+int srvWindowSpawnV ( window_t* window, const char* name, Vector2 size ) {
+    if ( !window && last_window < WINDOW_MAX ) return FAIL;
+    GLFWwindow* win = spawnWindow(name, size.x, size.y, 0, 0);
+    if ( !win ) return FAIL;
+    if (last_window == 0) {
+        glfwMakeContextCurrent(win);
+    }
+
+    preinitWindow(win, windows + last_window);
+    
+    *window = last_window++;
+    return OK;
+}
+
+int srvWindowSpawnR ( window_t* window, const char* name, Rect2 rect ) {
+    if ( !window && last_window < WINDOW_MAX ) return FAIL;
+    GLFWwindow* win = spawnWindow(name, rect.size.x, rect.size.y, rect.start.x, rect.start.y);
+    if ( !win ) return FAIL;
+    if (last_window == 0) {
+        glfwMakeContextCurrent(win);
+    }
+
+    preinitWindow(win, windows + last_window);
+
+    *window = last_window++;
+    return OK;
+}
+
+int srvDestroyWindow ( window_t window ) {
+    if ( window > last_window ) return FAIL;
+
+    glfwDestroyWindow(windows[window].window);
+    memset(windows[window].handlers, 0, sizeof(void*[INPUT_EVENT_TYPE_MAX]));
+
+    renderObjectsTerminate ( window );
+
+    gladLoaderUnloadGLContext( &(windows[window].context) );
+    return OK;
+}
+
+/*!
+    \retval `true` when should close
+    \retval `false` when shouldn't
+*/
+int srvWindowShouldClose ( window_t window ) {
+    if (window > last_window) return false;
+
+    return glfwWindowShouldClose( windows[window].window );
+}
+int srvWindowSwapBuffers ( window_t window ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    glfwSwapBuffers(windows[window].window);
+    return OK;
+}
+
+int srvWindowMakeCurrent ( window_t window ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    glfwMakeContextCurrent( windows[window].window );
+
+    return OK;
+}
+
+int srvWindowSetKeyHandler ( window_t window, keyhandlerfn fn ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    windows[window].handlers[INPUT_EVENT_KEY] = fn;
+    return OK;
+}
+
+int srvWindowSetMouseButtonHandler ( window_t window, mousebuttonhandlerfn fn ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    windows[window].handlers[INPUT_EVENT_KEY] = fn;
+    return OK;
+}
+
+int srvWindowSetMouseMotionHandler ( window_t window, mousemotionhandlerfn fn ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    windows[window].handlers[INPUT_EVENT_KEY] = fn;
+    return OK;
+}
+
+int srvWindowClear ( window_t window ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    windows[window].context.Clear ( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+    return OK;
+}
+/* TESTING */
+int srvWindowTest ( window_t window ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    GladGLContext* gl = &windows[window].context;
+
+    gl->ClearColor(0.2f, 0.3f, 0.16f, 1.0f);
+    return OK;
+}
+/* ENGINE */
+
+int windowGetIndex ( window_t* index, GLFWwindow* window ) {
+    if (!index || !window) return FAIL;
+    int i = 0;
+    while (i <= last_window && windows[i].window != window) {
+        i++;
+    }
+    if (i > last_window) return FAIL;
+    *index = i;
+    return OK;
+}
+
+void* windowGethandler ( window_t window, enum InputEventType type ) {
+    if (window > last_window || windows[window].window == NULL) return NULL;
+    return windows[window].handlers[type];
+}
+
+int windowGetContext ( GladGLContext** pctx, window_t window ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+
+    *pctx = &windows[window].context;
+    return OK;
+}
+
+int windowGetPayload ( window_t window, char** payload ) {
+    if (window > last_window || windows[window].window == NULL) return FAIL;
+    if (!payload) return FAIL;
+
+    *payload = windows[window].payload;
+    return OK;
+}
