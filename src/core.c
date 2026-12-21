@@ -37,7 +37,7 @@ void survStopPlay ( void ) {
 }
 
 void survSetTitle ( const char _title[64] ) {
-    memcpy(state.title, _title, MAX(strlen(_title), 64));
+    memcpy(state.title, _title, MIN(strlen(_title), 64));
 }
 
 static void applyScene ( void ) {
