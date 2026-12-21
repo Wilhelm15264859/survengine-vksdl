@@ -160,11 +160,12 @@ static const Scene main_scene = {
 };
 
 int preinit ( void ) {
-    if ( srvWindowSpawn ( &state.window, "SurvEngine Example" ) != OK ) {
-        return FAIL;
-    }
     survLoadScene ( &main_scene );
     return OK;
+}
+
+void postterminate ( void ) {
+    return;
 }
 ```
 
