@@ -166,6 +166,10 @@ int preinit ( void ) {
     survLoadScene ( &main_scene );
     return OK;
 }
+
+void postterminate ( void ) {
+    return;
+}
 ```
 
 ## Links
