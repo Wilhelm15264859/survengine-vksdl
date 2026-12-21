@@ -1,5 +1,4 @@
 #include <stdarg.h>
-#include <stdlib.h>
 #include <stdio.h>
 
 #include "render.h"
@@ -66,21 +65,35 @@ shaderprogram_t srvCreateProgramFrom ( window_t window, unsigned int shadercount
 	va_start ( args, shadercount );
 	va_copy( detach, args );
 	
+	int valid = 1;
 	for ( unsigned int i = 0; i < shadercount; i++ ) {
 		shader_t shid = va_arg ( args, shader_t );
-		GLuint shader = getShaderId ( shid );
-		if ( shader != 0 ) {
-			gl->AttachShader ( programs[idx], shader );
+		if ( shid <= SHADER_MAX * window || shid > SHADER_MAX * ( window + 1 ) ) {
+			valid = 0;
+			break;
 		}
+		GLuint shader = getShaderId ( shid );
+		if ( shader == 0 ) {
+			valid = 0;
+			break;
+		}
+		gl->AttachShader ( programs[idx], shader );
 	}
 	va_end ( args );
 
+	if ( !valid ) {
+		va_end ( detach );
+		gl->DeleteProgram ( programs[idx] );
+		programs[idx] = 0;
+		return 0;
+	}
+
 	gl->LinkProgram( programs [idx] );
 
-	for ( int i = 0; i < shadercount; i++ ) {
+	for ( unsigned int i = 0; i < shadercount; i++ ) {
 		shader_t shid = va_arg ( detach, shader_t );
 		GLuint shader = getShaderId ( shid );
-		if ( shader > 0 ) {
+		if ( shader != 0 ) {
 			gl->DetachShader ( programs[idx], shader );
 		}
 	}
@@ -123,6 +136,52 @@ void srvDestroyProgram ( window_t window, shaderprogram_t program ) {
 	gapcount [window] ++;
 }
 
+
+static GLint getUniformLoc ( GladGLContext* gl, window_t window, shaderprogram_t program, const char* name ) {
+    if ( !name || program <= SHADERPROGRAM_MAX * window || program > SHADERPROGRAM_MAX * ( window + 1 ) ) {
+        return -1;
+    }
+    unsigned int id = getProgramId ( program );
+    if ( id == 0 ) return -1;
+
+    spUseProgram ( window, program );
+    return gl->GetUniformLocation ( id, name );
+}
+static void setUniform ( window_t window, shaderprogram_t program, const char* name, enum UniformType type, const void* data ) {
+    if ( !name || !data || program <= SHADERPROGRAM_MAX * window || program > SHADERPROGRAM_MAX * ( window + 1 ) ) {
+        return;
+    }
+
+    unsigned int id = getProgramId ( program );
+    if ( id == 0 ) return;
+
+    GladGLContext* gl = NULL;
+    if ( windowGetContext ( &gl, window ) == FAIL ) return;
+
+    spUseProgram ( window, program );
+    GLint loc = gl->GetUniformLocation ( id, name );
+    if ( loc == -1 ) return;
+
+    switch ( type ) {
+    case UNI_INT:   gl->Uniform1i ( loc, *(const int*)data ); break;
+    case UNI_FLOAT: gl->Uniform1f ( loc, *(const float*)data ); break;
+    case UNI_VEC2:  gl->Uniform2fv ( loc, 1, (const float*)data ); break;
+    case UNI_VEC3:  gl->Uniform3fv ( loc, 1, (const float*)data ); break;
+    case UNI_VEC4:  gl->Uniform4fv ( loc, 1, (const float*)data ); break;
+    case UNI_MAT3:  gl->UniformMatrix3fv ( loc, 1, GL_FALSE, (const float*)data ); break;
+    case UNI_MAT4:  gl->UniformMatrix4fv ( loc, 1, GL_FALSE, (const float*)data ); break;
+    }
+}
+
+void spSetInt   ( window_t window, shaderprogram_t program, const char* name, int value )           { setUniform ( window, program, name, UNI_INT, &value);     };
+void spSetFloat ( window_t window, shaderprogram_t program, const char* name, float value )         { setUniform ( window, program, name, UNI_FLOAT, &value);   };
+void spSetVec2  ( window_t window, shaderprogram_t program, const char* name, const float* value )  { setUniform ( window, program, name, UNI_VEC2, value);    };
+void spSetVec3  ( window_t window, shaderprogram_t program, const char* name, const float* value )  { setUniform ( window, program, name, UNI_VEC3, value);    };
+void spSetVec4  ( window_t window, shaderprogram_t program, const char* name, const float* value )  { setUniform ( window, program, name, UNI_VEC4, value);    };
+void spSetMat3  ( window_t window, shaderprogram_t program, const char* name, const float* value )  { setUniform ( window, program, name, UNI_MAT3, value);    };
+void spSetMat4  ( window_t window, shaderprogram_t program, const char* name, const float* value )  { setUniform ( window, program, name, UNI_MAT4, value);    };
+
+
 /* ENGINE */
 
 unsigned int getProgramId ( shaderprogram_t program ) {
@@ -131,7 +190,10 @@ unsigned int getProgramId ( shaderprogram_t program ) {
 }
 
 void spUseProgram ( window_t window, shaderprogram_t program ) {
-	if ( program <= SHADERPROGRAM_MAX * window || program > SHADERPROGRAM_MAX * ( window + 1 ) ) return;
+	if (	window >= WINDOW_MAX ||
+		program <= SHADERPROGRAM_MAX * window ||
+		program > SHADERPROGRAM_MAX * ( window + 1 )
+	) return;
 	unsigned int id = getProgramId ( program );
 	if (id == 0) return;
 
