@@ -73,4 +73,11 @@ int survRenderObjectDrawRange (
     unsigned int count
 );
 
+int srvRenderObjectDrawInstanced (
+    window_t window,
+    renderobject_t robject,
+    shaderprogram_t program,
+	unsigned int instancecount
+);
+
 #endif /* SURV_RENDER_OBJECT_H */
