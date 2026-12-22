@@ -26,9 +26,15 @@ typedef struct {
 
 /* Functions */
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 void survLoadScene ( const Scene* );
 void survSetExitCode ( int code );
 void survStopPlay ( void );
 void survSetTitle ( const char _title[64] );
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* SURV_CORE_H */

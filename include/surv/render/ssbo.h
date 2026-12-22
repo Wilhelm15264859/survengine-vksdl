@@ -17,6 +17,10 @@ typedef unsigned int ssbo_t;
 
 /* Functions */
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 int survSpawnSSBO ( ssbo_t*, window_t );
 void survDropSSBO ( window_t, ssbo_t );
 
@@ -24,4 +28,8 @@ int survSSBOSetData ( window_t, ssbo_t, size_t, const void*, enum Usage );
 int survSSBOSetSubData ( window_t, ssbo_t, size_t offset, size_t size, const void* );
 
 int survSSBOBind( window_t window, ssbo_t ssbo, unsigned int slot );
+
+#ifdef __cplusplus
+}
+#endif
 #endif /* SURV_RENDER_SSBO_H */

@@ -6,6 +6,10 @@ typedef unsigned int shaderprogram_t;
 
 #define SHADERPROGRAM_MAX 1024
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 shaderprogram_t survCreateProgramFrom ( window_t, unsigned int shadercount, ... );
 void survDestroyProgram ( window_t, shaderprogram_t );
 
@@ -22,4 +26,7 @@ void survSpSetVec4  ( window_t window, shaderprogram_t program, const char* name
 void survSpSetMat3  ( window_t window, shaderprogram_t program, const char* name, const float* mat3 );
 void survSpSetMat4  ( window_t window, shaderprogram_t program, const char* name, const float* mat4 );
 
+#ifdef __cplusplus
+}
+#endif
 #endif /* SURV_SHADERPROGRAM_H */
