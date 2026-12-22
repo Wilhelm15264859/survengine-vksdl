@@ -2,6 +2,36 @@
 
 Game engine for 2D/3D games on C, using GLFW+OpenGL+CGLM stack.
 
+# Engine progress
+
+- [x] Mainloop processing
+- [x] Window management (Using [`GLFW`](https://github,com/glfw/glfw))
+- [x] Render system (Using [`GLAD`](https://gen.glad.sh)
+    - [x] Basic triangle-by-triangle render
+    - [x] Shader programs applying
+    - [ ] Mesh instancing support
+    - [ ] Vulkan support
+- [x] Texture loading (Using [`stb_image`](https://github.com/nothings/stb))
+- [x] Matrix processing (Using [`cglm`](https://github.com/recp/cglm))
+- [ ] File management (Partially)
+    - [ ] Shader reading
+        - [x] Basic reading
+        - [ ] Using [`stb_include`](https://github.com/nothings/stb/blob/master/stb_include.h)
+    - [x] Texture reading
+    - [ ] Archive reading
+    - [ ] dynamic link library reading
+- [ ] Physics engine
+- [ ] Sound engine
+- [ ] Engine documentation
+    - [ ] Write `API.md`
+    - [ ] Write documentation commentaries to public functions
+    - [ ] Write documentation commentaries to internal functions
+- [ ] Camera instance (Partially)
+    - [x] Raw camera matrices (Can be produced using cglm)
+    - [ ] Camera instance
+- [ ] Make graphics part optional (To detach window render subsystem and attach TUI subsystem optionally)
+    - [ ] Integrate with graphics part of [crawl_engine](https://github.com/stalker57241/crawl_engine)
+
 # Quick start
 
 Attach engine as subdirectory in your `CMakeLists.txt`
@@ -65,7 +95,6 @@ void main() {
 #include "surv/render/renderobject.h"
 
 typedef struct {
-    window_t window;
     shaderprogram_t program;
     renderobject_t triangle;
 
@@ -80,33 +109,44 @@ typedef struct {
 
 static GameState state;
 
-static void onInit ( Payload* payload ) {
-    GameState* data = payload->ptr;
-    data->angle  = 0.0f;
+static void onInit ( Payload* pl ) {
+    /* Getting our payload (See main_scene::payload) */
+    GameState* data = pl->ptr;
+
+    /* Setup state */
+    data->angle = 0.0f;
     data->campos = (vec3s){{ 0.0f, 0.0f, 3.0f }};
 
     // Compilation and linkage of shader program
-    shader_t vs = srvReadShader ( data->window, "triangle.vertex.glsl", SHADER_TYPE_VERTEX );
-    shader_t fs = srvReadShader ( data->window, "triangle.fragment.glsl", SHADER_TYPE_FRAGMENT );
-    data->program = srvCreateProgramFrom ( data->window, 2, vs, fs );
-    srvDestroyShader ( data->window, vs );
-    srvDestroyShader ( data->window, fs );
+    shader_t vs = srvReadShader ( pl->rootwin, "triangle.vertex.glsl", SHADER_TYPE_VERTEX );
+    shader_t fs = srvReadShader ( pl->rootwin, "triangle.fragment.glsl", SHADER_TYPE_FRAGMENT );
 
-    // Geometry, and colors of vertices
+    /* Make your shader program program from whatever you want shaders */
+    data->program = srvCreateProgramFrom ( pl->rootwin, 2, vs, fs );
+    
+    /* Don't forget to cleanup your shaders */
+    srvDestroyShader ( pl->rootwin, vs );
+    srvDestroyShader ( pl->rootwin, fs );
+
+    // Define your own 
     static const Vertex vertices[] = {
         { { -0.5f, -0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f } },
         { {  0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f } },
         { {  0.0f,  0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f } },
     };
-
+    
+    /* Attributes for render object: */
+    /* Matches `layout (location=locid) in ...` at shaders */
     static const vertexattrib_t attribs[] = {
         { 0, 3, SURV_TYPE_FLOAT, false, offsetof ( Vertex, pos ) },
         { 1, 3, SURV_TYPE_FLOAT, false, offsetof ( Vertex, color ) },
     };
+    /* offsetof to get stride of attrib data in array buffer */
 
-    srvSpawnRenderObject ( &data->triangle, data->window );
+    /* Make your own triangle */
+    srvSpawnRenderObject ( &data->triangle, pl->rootwin );
     srvRenderObjectSetData (
-        data->window, data->triangle,
+        pl->rootwin, data->triangle,
         vertices, sizeof ( Vertex ), 3,
         NULL, 0,
         attribs, 2,
@@ -114,45 +154,46 @@ static void onInit ( Payload* payload ) {
     );
 }
 
-static void onUpdate ( Payload* payload ) {
-    GameState* data = payload->ptr;
+static void onUpdate ( Payload* pl ) {
+    GameState* data = pl->ptr;
 
-    if ( srvWindowShouldClose ( data->window ) ) {
+    if ( srvWindowShouldClose ( pl->rootwin ) ) {
         survStopPlay ( );
         return;
     }
 
     // Spinning 90 degrees per second
-    data->angle += glm_rad ( 90.0f ) * (float)payload->delta;
+    data->angle += glm_rad ( 90.0f ) * (float)pl->delta;
 }
 
-static void onRender ( Payload* payload ) {
-    GameState* data = payload->ptr;
+static void onRender ( Payload* pl ) {
+    GameState* data = pl->ptr;
 
     mat4s model = glms_rotate_y ( glms_mat4_identity ( ), data->angle );
     mat4s view  = glms_lookat ( data->campos, (vec3s){{ 0.0f, 0.0f, 0.0f }}, (vec3s){{ 0.0f, 1.0f, 0.0f }} );
     mat4s proj  = glms_perspective ( glm_rad ( 60.0f ), (float)DEFAULT_WIDTH / (float)DEFAULT_HEIGHT, 0.1f, 100.0f );
 
-    srvWindowClear ( data->window );
+    srvWindowClear ( pl->rootwin );
 
-    spSetMat4 ( data->window, data->program, "u_Model",      (const float*)model.raw );
-    spSetMat4 ( data->window, data->program, "u_View",       (const float*)view.raw );
-    spSetMat4 ( data->window, data->program, "u_Projection", (const float*)proj.raw );
+    /* Setting uniforms */
+    spSetMat4 ( pl->rootwin, data->program, "u_Model",      (const float*)model.raw );
+    spSetMat4 ( pl->rootwin, data->program, "u_View",       (const float*)view.raw );
+    spSetMat4 ( pl->rootwin, data->program, "u_Projection", (const float*)proj.raw );
 
-    srvRenderObjectDraw ( data->window, data->triangle, data->program );
-    srvWindowSwapBuffers ( data->window );
+    srvRenderObjectDraw ( pl->rootwin, data->triangle, data->program );
+    srvWindowSwapBuffers ( pl->rootwin );
 }
 
-static void onTerminate ( Payload* payload ) {
-    GameState* data = payload->ptr;
+static void onTerminate ( Payload* pl ) {
+    GameState* data = pl->ptr;
 
-    srvDropRenderObject ( data->window, data->triangle );
-    srvDestroyProgram ( data->window, data->program );
-    srvDestroyWindow ( data->window );
+    srvDropRenderObject ( pl->rootwin, data->triangle );
+    srvDestroyProgram ( pl->rootwin, data->program );
+    srvDestroyWindow ( pl->rootwin );
 }
 
 static const Scene main_scene = {
-    .payload   = &state,
+    .payload   = &state, /* Appears into Payload::ptr */
     .init      = onInit,
     .update    = onUpdate,
     .render    = onRender,
@@ -160,15 +201,15 @@ static const Scene main_scene = {
 };
 
 int preinit ( void ) {
-    if ( srvWindowSpawn ( &state.window, "SurvEngine Example" ) != OK ) {
-        return FAIL;
-    }
+    /* Initializes user-defined systems, loads current scene, sets title */
+    survSetTitle ( "Example window" );
     survLoadScene ( &main_scene );
     return OK;
 }
 
 void postterminate ( void ) {
-    return;
+    /* PLACEHOLDER */
+    /* For closing user-defined systems, which work all time along */
 }
 ```
 
@@ -178,3 +219,4 @@ void postterminate ( void ) {
 - [`cglm`](https://github.com/recp/cglm)
 - [`glfw`](https://github.com/glfw/glfw)
 - [`glad-gl`](https://gen.glad.sh)
+- [`nothings/stb`, where I took `stb_image`](https://github.com/nothings/stb)
