@@ -10,6 +10,10 @@
 #       include "surv/render/window.h"
 #       include "GLFW/glfw3.h"
 
+#       ifdef __cplusplus
+extern "C" {
+#       endif
+
 int renderInit ( void );
 void renderTerminate ( void );
 
@@ -28,6 +32,10 @@ void* windowGethandler ( window_t, enum InputEventType type );
 #       ifdef RENDER
 #           include "glad/gl.h"
 int windowGetContext ( GladGLContext** pctx, window_t window );
+#       endif
+
+#       ifdef __cplusplus
+}
 #       endif
 
 #   endif
