@@ -9,7 +9,15 @@ enum UniformType {
     UNI_MAT3, UNI_MAT4,
 };
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 unsigned int	getProgramId ( shaderprogram_t );
 void		spUseProgram ( window_t, shaderprogram_t );
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* SHADERPROGRAM_H */
