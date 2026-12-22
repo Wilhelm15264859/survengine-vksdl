@@ -2,14 +2,16 @@
 #include "surv/common.h"
 #include "freeecs/common.h"
 
-extern Scene MainMenu;
+extern Scene Game;
 
 int preinit ( void ) {
-	ecsInit();
+	ecsInit ( );
+
+	survLoadScene ( &Game );
 
 	return OK;
 }
 
 void postterminate ( void ) {
-	ecsShutdown();
+	ecsShutdown ( );
 }
