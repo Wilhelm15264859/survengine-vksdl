@@ -6,7 +6,7 @@
 
 Game engine for 2D/3D games on C, using GLFW+OpenGL+CGLM stack.
 
-# Engine progress
+## Engine progress
 
 - [x] Mainloop processing
 - [x] Window management (Using [`GLFW`](https://github.com/glfw/glfw))
@@ -36,7 +36,7 @@ Game engine for 2D/3D games on C, using GLFW+OpenGL+CGLM stack.
 - [ ] Make graphics part optional (To detach window render subsystem and attach TUI subsystem optionally)
     - [ ] Integrate with graphics part of [crawl_engine](https://github.com/stalker57241/crawl_engine)
 
-# Quick start
+## Quick start
 
 Attach engine as subdirectory in your `CMakeLists.txt`
 ```cmake
@@ -49,13 +49,14 @@ add_executable(my_game loader.c)
 target_link_libraries(my_game PRIVATE surv)
 ```
 
-# Example: Spinning triangle
+## Example: Spinning triangle
 
 Engine core controls gameloop itself. Application must implement function `preinit` and load scene using `survLoadScene`. Actually, graphical frontend not required.
 
-## Shaders
+### Shaders
 
 **`triangle.vertex.glsl`**
+
 ```glsl
 #version 330 core
 layout (location = 0) in vec3 a_Pos;
@@ -74,6 +75,7 @@ void main() {
 ```
 
 **`triangle.fragment.glsl`**
+
 ```glsl
 #version 330 core
 in vec3 v_Color;
@@ -84,8 +86,10 @@ void main() {
 }
 ```
 
-## Scene code
+### Scene code
+
 **loader.c**
+
 ```C
 #include <stddef.h>
 #include <stdbool.h>
@@ -223,6 +227,10 @@ void postterminate ( void ) {
 
 ![Screenshot0](docs/screenshot0.png)
 
+### [ECS example](examples/ecsexample/loader.c)
+
+![Screenshot1](docs/screenshot1.png)
+
 ## Links
 
 - [`triangle test` loader](examples/triangletest/loader.c)
@@ -230,3 +238,4 @@ void postterminate ( void ) {
 - [`glfw`](https://github.com/glfw/glfw)
 - [`glad-gl`](https://gen.glad.sh)
 - [`nothings/stb`, where I took `stb_image`](https://github.com/nothings/stb)
+- [`freeecs`](https://github.com/stalker57241/freeecs)
