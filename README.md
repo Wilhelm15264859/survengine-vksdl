@@ -10,7 +10,6 @@ Game engine for 2D/3D games on C, using GLFW+OpenGL+CGLM stack.
     - [x] Basic triangle-by-triangle render
     - [x] Shader programs applying
     - [ ] Mesh instancing support
-    - [ ] Vulkan support
 - [x] Texture loading (Using [`stb_image`](https://github.com/nothings/stb))
 - [x] Matrix processing (Using [`cglm`](https://github.com/recp/cglm))
 - [ ] File management (Partially)
@@ -110,21 +109,14 @@ typedef struct {
 static GameState state;
 
 static void onInit ( Payload* pl ) {
-    /* Getting our payload (See main_scene::payload) */
     GameState* data = pl->ptr;
-
-    /* Setup state */
-    data->angle = 0.0f;
+    data->angle  = 0.0f;
     data->campos = (vec3s){{ 0.0f, 0.0f, 3.0f }};
 
     // Compilation and linkage of shader program
     shader_t vs = srvReadShader ( pl->rootwin, "triangle.vertex.glsl", SHADER_TYPE_VERTEX );
     shader_t fs = srvReadShader ( pl->rootwin, "triangle.fragment.glsl", SHADER_TYPE_FRAGMENT );
-
-    /* Make your shader program program from whatever you want shaders */
     data->program = srvCreateProgramFrom ( pl->rootwin, 2, vs, fs );
-    
-    /* Don't forget to cleanup your shaders */
     srvDestroyShader ( pl->rootwin, vs );
     srvDestroyShader ( pl->rootwin, fs );
 
@@ -143,9 +135,9 @@ static void onInit ( Payload* pl ) {
     };
     /* offsetof to get stride of attrib data in array buffer */
 
-    /* Make your own triangle */
     srvSpawnRenderObject ( &data->triangle, pl->rootwin );
     srvRenderObjectSetData (
+        pl->rootwin, data->triangle,
         pl->rootwin, data->triangle,
         vertices, sizeof ( Vertex ), 3,
         NULL, 0,
@@ -156,7 +148,10 @@ static void onInit ( Payload* pl ) {
 
 static void onUpdate ( Payload* pl ) {
     GameState* data = pl->ptr;
+static void onUpdate ( Payload* pl ) {
+    GameState* data = pl->ptr;
 
+    if ( srvWindowShouldClose ( pl->rootwin ) ) {
     if ( srvWindowShouldClose ( pl->rootwin ) ) {
         survStopPlay ( );
         return;
@@ -164,8 +159,11 @@ static void onUpdate ( Payload* pl ) {
 
     // Spinning 90 degrees per second
     data->angle += glm_rad ( 90.0f ) * (float)pl->delta;
+    data->angle += glm_rad ( 90.0f ) * (float)pl->delta;
 }
 
+static void onRender ( Payload* pl ) {
+    GameState* data = pl->ptr;
 static void onRender ( Payload* pl ) {
     GameState* data = pl->ptr;
 
@@ -174,25 +172,33 @@ static void onRender ( Payload* pl ) {
     mat4s proj  = glms_perspective ( glm_rad ( 60.0f ), (float)DEFAULT_WIDTH / (float)DEFAULT_HEIGHT, 0.1f, 100.0f );
 
     srvWindowClear ( pl->rootwin );
+    srvWindowClear ( pl->rootwin );
 
-    /* Setting uniforms */
     spSetMat4 ( pl->rootwin, data->program, "u_Model",      (const float*)model.raw );
     spSetMat4 ( pl->rootwin, data->program, "u_View",       (const float*)view.raw );
     spSetMat4 ( pl->rootwin, data->program, "u_Projection", (const float*)proj.raw );
 
     srvRenderObjectDraw ( pl->rootwin, data->triangle, data->program );
     srvWindowSwapBuffers ( pl->rootwin );
+    srvRenderObjectDraw ( pl->rootwin, data->triangle, data->program );
+    srvWindowSwapBuffers ( pl->rootwin );
 }
 
+static void onTerminate ( Payload* pl ) {
+    GameState* data = pl->ptr;
 static void onTerminate ( Payload* pl ) {
     GameState* data = pl->ptr;
 
     srvDropRenderObject ( pl->rootwin, data->triangle );
     srvDestroyProgram ( pl->rootwin, data->program );
     srvDestroyWindow ( pl->rootwin );
+    srvDropRenderObject ( pl->rootwin, data->triangle );
+    srvDestroyProgram ( pl->rootwin, data->program );
+    srvDestroyWindow ( pl->rootwin );
 }
 
 static const Scene main_scene = {
+    .payload   = &state, /* Appears into Payload::ptr */
     .payload   = &state, /* Appears into Payload::ptr */
     .init      = onInit,
     .update    = onUpdate,
@@ -201,13 +207,14 @@ static const Scene main_scene = {
 };
 
 int preinit ( void ) {
-    /* Initializes user-defined systems, loads current scene, sets title */
-    survSetTitle ( "Example window" );
+    /**/
     survLoadScene ( &main_scene );
     return OK;
 }
 
 void postterminate ( void ) {
+    /* PLACEHOLDER */
+    /* For closing user-defined systems, which work all time along */
     /* PLACEHOLDER */
     /* For closing user-defined systems, which work all time along */
 }
@@ -219,4 +226,5 @@ void postterminate ( void ) {
 - [`cglm`](https://github.com/recp/cglm)
 - [`glfw`](https://github.com/glfw/glfw)
 - [`glad-gl`](https://gen.glad.sh)
+- [`nothings/stb`, where I took `stb_image`](https://github.com/nothings/stb)
 - [`nothings/stb`, where I took `stb_image`](https://github.com/nothings/stb)
