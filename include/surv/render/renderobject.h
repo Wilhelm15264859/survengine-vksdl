@@ -58,6 +58,7 @@ int survRenderObjectSetData (
     enum DrawMode,
     enum Usage
 );
+int survRenderObjectBind ( window_t window, renderobject_t robject, unsigned int slot );
 
 unsigned int survRenderObjectGetIndexCount ( renderobject_t robject );
 unsigned int survRenderObjectGetVertexCount ( renderobject_t robject );
