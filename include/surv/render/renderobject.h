@@ -60,9 +60,9 @@ int survRenderObjectSetData (
 );
 int survRenderObjectBind ( window_t window, renderobject_t robject, unsigned int slot );
 
-unsigned int srvRenderObjectGetIndexCount ( renderobject_t robject );
-unsigned int srvRenderObjectGetVertexCount ( renderobject_t robject );
-unsigned int srvRenderObjectGetDrawMode ( renderobject_t robject );
+unsigned int survRenderObjectGetIndexCount ( renderobject_t robject );
+unsigned int survRenderObjectGetVertexCount ( renderobject_t robject );
+unsigned int survRenderObjectGetDrawMode ( renderobject_t robject );
 
 int survRenderObjectDraw (
     window_t window,
@@ -78,7 +78,7 @@ int survRenderObjectDrawRange (
     unsigned int count
 );
 
-int srvRenderObjectDrawInstanced (
+int survRenderObjectDrawInstanced (
     window_t window,
     renderobject_t robject,
     shaderprogram_t program,

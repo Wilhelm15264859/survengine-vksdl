@@ -190,24 +190,7 @@ int survRenderObjectSetData (
 
     return OK;
 }
-
-int survRenderObjectBind ( window_t window, renderobject_t robject, unsigned int slot ) {
-    if (window >= WINDOW_MAX || robject <= RENDER_OBJECT_MAX * window || robject > RENDER_OBJECT_MAX * ( window + 1 ) )
-        return FAIL;
-
-    renderobject_t idx = robject - 1;
-    if ( vaos[idx] == 0 || vbos[idx] == 0 ) return FAIL;
-
-    GladGLContext* gl = NULL;
-    if ( windowGetContext ( &gl, window ) == FAIL ) return FAIL;
-
-    
-    gl->BindBufferBase ( GL_ARRAY_BUFFER, slot, vbos[idx] );
-
-    return OK;
-}
-
-unsigned int srvRenderObjectGetDrawMode ( renderobject_t robject ) {
+unsigned int survRenderObjectGetDrawMode ( renderobject_t robject ) {
     if ( robject == 0 || robject > RENDER_OBJECT_MAX * WINDOW_MAX ) return GL_TRIANGLES;
     return draw_modes[robject - 1];
 }
@@ -301,7 +284,7 @@ int survRenderObjectDrawRange (
     return status;
 }
 
-int srvRenderObjectDrawInstanced (
+int survRenderObjectDrawInstanced (
     window_t window,
     renderobject_t robject,
     shaderprogram_t program,

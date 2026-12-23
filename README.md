@@ -164,8 +164,6 @@ static void onInit ( Payload* pl ) {
 
 static void onUpdate ( Payload* pl ) {
     GameState* data = pl->ptr;
-static void onUpdate ( Payload* pl ) {
-    GameState* data = pl->ptr;
 
     if ( survWindowShouldClose ( pl->rootwin ) ) {
         survStopPlay ( );
@@ -174,11 +172,8 @@ static void onUpdate ( Payload* pl ) {
 
     // Spinning 90 degrees per second
     data->angle += glm_rad ( 90.0f ) * (float)pl->delta;
-    data->angle += glm_rad ( 90.0f ) * (float)pl->delta;
 }
 
-static void onRender ( Payload* pl ) {
-    GameState* data = pl->ptr;
 static void onRender ( Payload* pl ) {
     GameState* data = pl->ptr;
 
@@ -199,8 +194,6 @@ static void onRender ( Payload* pl ) {
 
 static void onTerminate ( Payload* pl ) {
     GameState* data = pl->ptr;
-static void onTerminate ( Payload* pl ) {
-    GameState* data = pl->ptr;
 
     survDropRenderObject ( pl->rootwin, data->triangle );
     survDestroyProgram ( pl->rootwin, data->program );
@@ -208,7 +201,6 @@ static void onTerminate ( Payload* pl ) {
 }
 
 static const Scene main_scene = {
-    .payload   = &state, /* Appears into Payload::ptr */
     .payload   = &state, /* Appears into Payload::ptr */
     .init      = onInit,
     .update    = onUpdate,
@@ -224,8 +216,6 @@ int preinit ( void ) {
 }
 
 void postterminate ( void ) {
-    /* PLACEHOLDER */
-    /* For closing user-defined systems, which work all time along */
     /* PLACEHOLDER */
     /* For closing user-defined systems, which work all time along */
 }
