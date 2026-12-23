@@ -14,19 +14,15 @@ set(CGLM_SHARED         OFF         CACHE BOOL      "" FORCE)
 set(CGLM_STATIC         ON          CACHE BOOL      "" FORCE)
 set(CGLM_USE_TEST       OFF         CACHE BOOL      "" FORCE)
 
-set(GLFW_BUILD_DOCS     OFF         CACHE BOOL      "" FORCE)
-set(GLFW_BUILD_TESTS    OFF         CACHE BOOL      "" FORCE)
-set(GLFW_BUILD_EXAMPLES OFF         CACHE BOOL      "" FORCE)
-set(GLFW_INSTALL        OFF         CACHE BOOL      "" FORCE)
-set(GLFW_LIBRARY_TYPE   "STATIC"    CACHE STRING    "" FORCE)
-
 #
 # DEPENDENCIES
 #
 
+find_package(SDL3 REQUIRED CONFIG)
+find_package(Vulkan REQUIRED)
+
 add_subdirectory(deps/glad)
 add_subdirectory(deps/cglm)
-add_subdirectory(deps/glfw)
 add_subdirectory(deps/stb)
 add_subdirectory(deps/ecs)
 
@@ -47,13 +43,13 @@ if ( SURV_DEBUG )
     target_compile_definitions(render PRIVATE PROGRAM_DEBUG)
 endif()
 
-target_compile_definitions(render PRIVATE ENGINE GLFW_INCLUDE_NONE RENDER)
+target_compile_definitions(render PRIVATE ENGINE RENDER)
 
-target_link_libraries(render PRIVATE surv_headers glfw gl stb::image)
+target_link_libraries(render PUBLIC SDL3::SDL3 Vulkan::Vulkan PRIVATE surv_headers gl stb::image)
 
 add_library(core src/core.c)
 target_compile_definitions(core PRIVATE ENGINE)
-target_link_libraries(core PUBLIC surv_headers render cglm PRIVATE glfw INTERFACE freeecs)
+target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs)
 
 if (UNIX)
     target_link_libraries(core PUBLIC m)

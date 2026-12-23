@@ -1,5 +1,10 @@
 #ifndef RENDER_H
 #define RENDER_H
+
+#ifndef CMD_BUFFERS
+#   define CMD_BUFFERS 2
+#endif
+
 #   ifdef ENGINE
 #       ifndef GLFW_INCLUDE_NONE
 #          define GLFW_INCLUDE_NONE
@@ -14,25 +19,8 @@
 extern "C" {
 #       endif
 
-int renderInit ( void );
-void renderTerminate ( void );
-
-void renderPollEvents ( void );
-
-void renderFirstMouse ( window_t window );
-
-void renderKeyCallback ( GLFWwindow* window, int key, int scancode, int action, int mods );
-void renderMouseButtonCallback ( GLFWwindow* window, int button, int action, int mods );
-void renderCursorPosCallback ( GLFWwindow* window, double xpos, double ypos );
-
-int windowGetIndex ( window_t*, GLFWwindow* );
-
-void* windowGethandler ( window_t, enum InputEventType type );
-
-#       ifdef RENDER
-#           include "glad/gl.h"
-int windowGetContext ( GladGLContext** pctx, window_t window );
-#       endif
+int initVulkan(Window* window);
+void destroyVulkan(Window* window);
 
 #       ifdef __cplusplus
 }

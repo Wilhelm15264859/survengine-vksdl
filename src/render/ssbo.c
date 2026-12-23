@@ -7,16 +7,13 @@
 #include "util.h"
 #include "render.h"
 
-/* Libraries */
-#include "glad/gl.h"
-
 #include "surv/common.h"
 #include "surv/render/window.h"
 #include "surv/render/renderobject.h"
 #include "surv/render/ssbo.h"
 
 
-static GLuint ssbos[SSBO_MAX * WINDOW_MAX] = { 0 };
+static size_t ssbos[SSBO_MAX * WINDOW_MAX] = { 0 };
 static size_t ssbo_sizes[SSBO_MAX * WINDOW_MAX] = { 0 };
 static unsigned int gapcount[WINDOW_MAX] = { 0 };
 static unsigned int ssbo_last[WINDOW_MAX] = {

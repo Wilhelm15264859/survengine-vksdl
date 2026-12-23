@@ -4,8 +4,6 @@
 #include "render.h"
 #include "texture.h"
 
-#include "glad/gl.h"
-
 #include "stb/image.h"
 
 #include "surv/common.h"
@@ -54,7 +52,7 @@ static GLint getWrap ( enum TextureWrap wrap ) {
 	}
 } 
 
-int  survSpawnTextureFromFile ( texture_t* texture, window_t window, const char* path, enum TextureFilter filter, enum TextureWrap wrap ) {
+int  survSpawnTextureFromFile ( texture_t* texture, size_t window, const char* path, enum TextureFilter filter, enum TextureWrap wrap ) {
 	if ( !texture || !path || window >= WINDOW_MAX ) return FAIL;
 	
 	GladGLContext* gl = NULL;
@@ -127,7 +125,7 @@ int  survSpawnTextureFromFile ( texture_t* texture, window_t window, const char*
 	*texture = idx + 1;
 	return OK;
 }
-void survDropTexture ( window_t window, texture_t texture ) {
+void survDropTexture ( size_t window, texture_t texture ) {
 	if ( window >= WINDOW_MAX || texture <= TEXTURE_MAX * window || texture > TEXTURE_MAX * ( window + 1 ) ) return;
 
 	GladGLContext* gl = NULL;
@@ -140,7 +138,7 @@ void survDropTexture ( window_t window, texture_t texture ) {
 	
 	gapcount[window] ++;
 }
-int  survTextureBind ( window_t window, texture_t texture, unsigned int slot ) {
+int  survTextureBind ( size_t window, texture_t texture, unsigned int slot ) {
 	if ( window >= WINDOW_MAX ||
 		texture <= TEXTURE_MAX * window ||
 		texture > TEXTURE_MAX * ( window + 1 ) ||

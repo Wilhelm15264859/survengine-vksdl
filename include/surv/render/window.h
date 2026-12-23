@@ -3,7 +3,10 @@
 
 #include "surv/render/input.h"
 
-#define WINDOW_MAX ((window_t) 16)
+#include <SDL3/SDL.h>
+#include <vulkan/vulkan.h>
+
+#define WINDOW_MAX ((size_t) 16)
 #define WINDOW_NULL ((WINDOW_MAX) + (1))
 
 #define DEFAULT_WIDTH 800
@@ -11,7 +14,38 @@
 #define DEFAULT_SIZE ((Vector2) {DEFAULT_WIDTH, DEFAULT_HEIGHT})
 #define DEFAULT_RECT ((Rect2) { {0, 0}, DEFAULT_SIZE})
 
-typedef unsigned int window_t;
+typedef struct {
+    SDL_Window*  source_win;
+    VkInstance   instance;
+    VkSurfaceKHR surface;
+    VkDevice     device;
+
+    VkSemaphore* image_ready;
+    VkSemaphore* render_done;
+    VkFence*     in_flight;
+
+    VkCommandBuffer* cmd_buffers;
+    VkCommandPool    cmd_pool;
+    VkSwapchainKHR   swapchain;
+
+    VkImage*     swapchain_images;
+    VkImageView* image_views;
+
+    VkQueue graphic_queue;
+    VkQueue present_queue;
+
+    VkPhysicalDevice physical_device;
+
+    VkFormat format;
+
+    uint32_t extent_width;
+    uint32_t extent_height;
+    uint32_t image_count;
+    uint32_t frame;
+
+    uint32_t graphic_family;
+    uint32_t present_family;
+} Window;
 
 typedef struct {
     unsigned int x, y;
@@ -26,29 +60,11 @@ typedef struct {
 extern "C" {
 #endif
 
-int survWindowSpawn ( window_t* window, const char* );
-int survWindowSpawnV ( window_t* window, const char*, Vector2 size );
-int survWindowSpawnR ( window_t* window, const char*, Rect2 );
-
-int survDestroyWindow ( window_t window );
-int survDestroyWindow ( window_t window );
-
-int survWindowShouldClose ( window_t window );
-int survWindowSwapBuffers ( window_t window );
-int survWindowShouldClose ( window_t window );
-int survWindowSwapBuffers ( window_t window );
-
-int survWindowSetKeyHandler ( window_t window, keyhandlerfn fn );
-int survWindowSetMouseButtonHandler ( window_t window, mousebuttonhandlerfn fn );
-int survWindowSetMouseMotionHandler ( window_t window, mousemotionhandlerfn fn );
-int survWindowSetKeyHandler ( window_t window, keyhandlerfn fn );
-int survWindowSetMouseButtonHandler ( window_t window, mousebuttonhandlerfn fn );
-int survWindowSetMouseMotionHandler ( window_t window, mousemotionhandlerfn fn );
-
-int survWindowClear ( window_t window );
+Window* survSpawnWindow(const char* name, unsigned int width, unsigned int height, unsigned int x, unsigned int y);
+int survDestroyWindow(Window* window);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* SURV_RENDER_WINDOW_H */
+#endif /* SURV_RENDER_WINDOW_H */ 
