@@ -31,10 +31,16 @@ int survWindowSpawnV ( window_t* window, const char*, Vector2 size );
 int survWindowSpawnR ( window_t* window, const char*, Rect2 );
 
 int survDestroyWindow ( window_t window );
+int survDestroyWindow ( window_t window );
 
 int survWindowShouldClose ( window_t window );
 int survWindowSwapBuffers ( window_t window );
+int survWindowShouldClose ( window_t window );
+int survWindowSwapBuffers ( window_t window );
 
+int survWindowSetKeyHandler ( window_t window, keyhandlerfn fn );
+int survWindowSetMouseButtonHandler ( window_t window, mousebuttonhandlerfn fn );
+int survWindowSetMouseMotionHandler ( window_t window, mousemotionhandlerfn fn );
 int survWindowSetKeyHandler ( window_t window, keyhandlerfn fn );
 int survWindowSetMouseButtonHandler ( window_t window, mousebuttonhandlerfn fn );
 int survWindowSetMouseMotionHandler ( window_t window, mousemotionhandlerfn fn );

@@ -28,6 +28,8 @@ int  survTextureBind          ( window_t window, texture_t texture, unsigned int
 
 unsigned int survTextureGetWidth  ( texture_t texture );
 unsigned int survTextureGetHeight ( texture_t texture );
+unsigned int survTextureGetWidth  ( texture_t texture );
+unsigned int survTextureGetHeight ( texture_t texture );
 
 #ifdef __cplusplus
 }

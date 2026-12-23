@@ -25,6 +25,7 @@ static struct {
 
 extern int preinit ( void );
 extern void postterminate ( void );
+extern void postterminate ( void );
 
 void survLoadScene ( const Scene* scene ) {
     state.nextScene = scene;

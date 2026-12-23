@@ -44,7 +44,6 @@ extern "C" {
 int survSpawnRenderObject ( renderobject_t*, window_t );
 void survDropRenderObject ( window_t, renderobject_t );
 
-// Load vertices to VBO and configure VAO
 int survRenderObjectSetData (
     window_t,
     renderobject_t,

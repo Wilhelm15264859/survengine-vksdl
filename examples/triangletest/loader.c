@@ -41,10 +41,13 @@ static void onInit ( Payload* payload ) {
 	shader_t fs = survReadShader ( data->window, "triangle.fragment.glsl", SHADER_TYPE_FRAGMENT );
 
 	data->program = survCreateProgramFrom ( data->window, 2, vs, fs );
+	data->program = survCreateProgramFrom ( data->window, 2, vs, fs );
 	if ( vs == 0 || fs == 0 || data->program == 0 ) {
 		survStopPlay ( );
 		return;
 	}
+	survDestroyShader ( data->window, vs );
+	survDestroyShader ( data->window, fs );
 	survDestroyShader ( data->window, vs );
 	survDestroyShader ( data->window, fs );
 
@@ -116,11 +119,15 @@ static void onRender ( Payload* payload ) {
 
 
 	survRenderObjectDraw ( data->window, data->triangle, data->program );
+	survRenderObjectDraw ( data->window, data->triangle, data->program );
 }
 
 static void onTerminate ( Payload* payload ) {
 	TriangleSceneData* data = (TriangleSceneData*)payload->ptr;
 
+	survDropRenderObject ( data->window, data->triangle );
+	survDestroyProgram ( data->window, data->program );
+	survDestroyWindow ( data->window );
 	survDropRenderObject ( data->window, data->triangle );
 	survDestroyProgram ( data->window, data->program );
 	survDestroyWindow ( data->window );
