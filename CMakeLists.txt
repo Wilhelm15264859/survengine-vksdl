@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15...3.26)
 
 
-project(surv LANGUAGES C CXX VERSION 0.1.0)
+project(surv LANGUAGES C VERSION 0.1.0)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -29,9 +29,8 @@ add_subdirectory(deps/cglm)
 add_subdirectory(deps/stb)
 add_subdirectory(deps/ecs)
 add_subdirectory(deps/vma)
+add_subdirectory(src/render/external external)
 
-add_library(vma_connector src/render/vma.cpp)
-target_link_libraries(vma_connector PRIVATE VulkanMemoryAllocator)
 
 add_library(surv_headers INTERFACE)
 target_include_directories(surv_headers INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
