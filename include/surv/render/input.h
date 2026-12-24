@@ -2,7 +2,7 @@
 #define SURV_INPUT_H
 
 
-#include "surv/render/common.h"
+#include "surv/common.h"
 
 enum SurvKey {
     SURV_KEY_SPECIAL = 256,
@@ -34,9 +34,9 @@ enum InputEventType {
     INPUT_EVENT_MOUSE_MOTION,
     INPUT_EVENT_TYPE_MAX,
 };
+/* 
 typedef struct {
     window_t target;
-    /* Literally key event */
     int key;
     enum SurvAction action;
 } InputEventKey;
@@ -59,10 +59,10 @@ typedef union {
     InputEventKey key;
     InputEventMouseButton mbutton;
     InputEventMouseMotion mmotion;
-} InputEvent;
-
+} InputEvent; */
+/* 
 typedef void ( *keyhandlerfn )( const InputEventKey* event );
 typedef void ( *mousebuttonhandlerfn )( const InputEventMouseButton* event );
 typedef void ( *mousemotionhandlerfn )( const InputEventMouseMotion* event );
-
+ */
 #endif /* SURV_INPUT_H */

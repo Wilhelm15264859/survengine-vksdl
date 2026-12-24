@@ -1,10 +1,16 @@
-#include "surv/core.h"
-#include "render/render.h"
-#include "surv/common.h"
-#include "surv/render/window.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+
+#include <SDL3/SDL.h>
+
+#include "surv/core.h"
+#include "surv/common.h"
+#include "surv/render/window.h"
+
+#include "render/render.h"
+
 
 #define MAX_DELTA_TIME 0.1
 
@@ -40,7 +46,21 @@ void survStopPlay ( void ) {
 void survSetTitle ( const char _title[64] ) {
     memcpy(state.title, _title, MIN(strlen(_title), 64));
 }
-
+static void pollEvents ( void ) {
+    SDL_Event event;
+    while ( SDL_PollEvent ( &event ) ) {
+        switch (event.type)
+        {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            survStopPlay();
+            break;
+        
+        default:
+            break;
+        }
+    }
+}
 static void applyScene ( void ) {
     state.payload.ptr = state.nextScene->payload;
     state.srender = state.nextScene->render;
@@ -51,8 +71,8 @@ static void applyScene ( void ) {
 }
 
 int main ( int argc, const char* argv[] ) {
-    if ( renderInit ( ) != OK ) {
-        printf ( "Failed to init render\n");
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        fprintf( stderr, "Failed to init SDL\n");
         return -1;
     }
     state.status = preinit ( );
@@ -63,11 +83,12 @@ int main ( int argc, const char* argv[] ) {
         state.playing = 0;
     }
 
-    double last_time = glfwGetTime ( );
+    u64 last_time = SDL_GetPerformanceCounter ( );
+    const double perf_freq = (double)SDL_GetPerformanceFrequency ( );
 
     while ( state.playing == 1 ) {
-        double current_time = glfwGetTime ( );
-        double delta = current_time - last_time;
+        u64 current_time = SDL_GetPerformanceCounter ( );
+        double delta = (double)( current_time - last_time ) / perf_freq;
         last_time = current_time;
 
         if (delta > MAX_DELTA_TIME) delta = MAX_DELTA_TIME;
@@ -81,15 +102,17 @@ int main ( int argc, const char* argv[] ) {
         
         if ( state.supdate ) state.supdate ( &state.payload );
         
-        survWindowClear( state.payload.rootwin );
+        // survWindowClear( state.payload.rootwin );
         if ( state.srender ) state.srender ( &state.payload );
-        survWindowSwapBuffers( state.payload.rootwin );
-        renderPollEvents ( );
+        if (draw(state.payload.rootwin) == FAIL) {
+            survSetExitCode ( -1 );
+            survStopPlay ( );
+        }
+        pollEvents ( );
     }
     
     if ( state.sterm ) state.sterm ( &state.payload );
     postterminate();
     survDestroyWindow( state.payload.rootwin );
-    renderTerminate ( );
     return state.status;
 }

@@ -12,4 +12,4 @@ FetchContent_MakeAvailable(VulkanMemoryAllocator)
 
 add_library(vma STATIC vma.cpp)
 target_link_libraries(vma PUBLIC GPUOpen::VulkanMemoryAllocator)
-target_link_libraries(vma PRIVATE surv_headers)
+target_link_libraries(vma PRIVATE surv_headers stdc++)

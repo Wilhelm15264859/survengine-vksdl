@@ -1,11 +1,12 @@
 #include <stdlib.h>
 
-#include "render.h"
-#include "renderobject.h"
-
 #include "surv/common.h"
 #include "surv/render/window.h"
 #include "surv/render/renderobject.h"
+
+#include "render.h"
+#include "renderobject.h"
+
 
 Vertex* survAddVertices(Window* window, usize count) {
     while (window->vertex_count + count > window->vertices_capacity) {
