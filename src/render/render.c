@@ -1,16 +1,24 @@
+/* STD */
 #include <stdbool.h>
-#include <stdlib.h>
 #include <string.h>
+#include <stdlib.h>
 
-#include "render.h"
-#include "renderobject.h"
-#include "surv/core.h"
+/* EXTERNAL */
 
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
 
+
+/* PUBLIC  */
+#include "surv/core.h"
 #include "surv/common.h"
 #include "surv/render/window.h"
+
+/* INTERNAL */
+#include "window.h"
+#include "render.h"
+#include "renderobject.h"
+
 
 #define NO_FAMILY UINT32_MAX
 
@@ -22,7 +30,7 @@ int initVMA(Window* window) {
         .vulkanApiVersion = VK_API_VERSION_1_4
     };
     if (vmaCreateAllocator(&allocator_info, &window->allocator) != VK_SUCCESS) {
-        destroyVulkan(window);
+        detachVulkan(window);
         return FAIL;
     }
 
@@ -56,7 +64,7 @@ int allocaImages(Window* window) {
     return OK;
 
     fail:
-    destroyVulkan(window);
+    detachVulkan(window);
     return FAIL;
 }
 
@@ -86,7 +94,7 @@ int setImageViews(Window* window) {
         };
         VkImageView view = VK_NULL_HANDLE;
         if (vkCreateImageView(window->device, &image_view_info, NULL, &view) != VK_SUCCESS) {
-            destroyVulkan(window);
+            detachVulkan(window);
             return FAIL;
         }
         window->image_views[i] = view;
@@ -107,7 +115,7 @@ int setRenderDone(Window* window) {
     while (i < window->image_count) {
         VkSemaphore semaphore = VK_NULL_HANDLE;
         if (vkCreateSemaphore(window->device, &semaphore_info, NULL, &semaphore) != VK_SUCCESS) {
-            destroyVulkan(window);
+            detachVulkan(window);
             return FAIL;
         }
         window->render_done[i] = semaphore;
@@ -128,7 +136,7 @@ int setImageReady(Window* window) {
     while (i < CMD_BUFFERS) {
         VkSemaphore semaphore = VK_NULL_HANDLE;
         if (vkCreateSemaphore(window->device, &semaphore_info, NULL, &semaphore) != VK_SUCCESS) {
-            destroyVulkan(window);
+            detachVulkan(window);
             return FAIL;
         }
         window->image_ready[i] = semaphore;
@@ -148,7 +156,7 @@ int setInFlight(Window* window) {
     while (i < CMD_BUFFERS) {
         VkFence fence = VK_NULL_HANDLE;
         if (vkCreateFence(window->device, &fence_info, NULL, &fence) != VK_SUCCESS) {
-            destroyVulkan(window);
+            detachVulkan(window);
             return FAIL;
         }
         window->in_flight[i] = fence;
@@ -400,13 +408,15 @@ static bool isDeviceSuitable(
         findQueueFamilies(physical_device, surface, graphic, present) == OK;
 }
 
+/* INTERNAL */
+
 /*!
     `window` must be zeroed except for `source_win`
 
     \retval `OK` on success
     \retval `FAIL` on any error, everything created so far is destroyed
 */
-int initVulkan(Window* window) {
+int attachVulkan(Window* window) {
     uint32_t api_version = VK_API_VERSION_1_4;
     if (vkEnumerateInstanceVersion(&api_version) != VK_SUCCESS) goto fail;
     if (api_version < VK_API_VERSION_1_3) goto fail;
@@ -638,7 +648,7 @@ int initVulkan(Window* window) {
     return initVMA(window);
 
 fail:
-    destroyVulkan(window);
+    detachVulkan(window);
     return FAIL;
 }
 
@@ -670,7 +680,7 @@ void clearVk(Window* window) {
     window->vertex_shader    = NULL;
 }
 
-void destroyVulkan(Window* window) {
+void detachVulkan(Window* window) {
     VkDevice device = window->device;
 
     if (device != VK_NULL_HANDLE) {
@@ -834,7 +844,7 @@ VkResult queuePresentKHR(
 int recreate(Window* window) {
     int width, height;
     if (!SDL_GetWindowSizeInPixels(window->source_win, &width, &height)) {
-        destroyVulkan(window);
+        detachVulkan(window);
         return FAIL;
     }
     if (
@@ -861,7 +871,7 @@ int recreate(Window* window) {
         NULL
     );
     if (swapchain == VK_NULL_HANDLE) {
-        destroyVulkan(window);
+        detachVulkan(window);
         return FAIL;
     }
 

@@ -7,7 +7,7 @@
 #include <vulkan/vulkan.h>
 
 #include "surv/core.h"
-#include "surv/vma.h"
+#include "surv/render/vma.h"
 
 #ifndef CMD_BUFFERS
 #   define CMD_BUFFERS 2
@@ -23,50 +23,7 @@
 
 typedef struct vertex_t Vertex;
 
-typedef struct {
-    SDL_Window*  source_win;
-    VkInstance   instance;
-    VkSurfaceKHR surface;
-    VkDevice     device;
-
-    VkSemaphore* image_ready;
-    VkSemaphore* render_done;
-    VkFence*     in_flight;
-
-    VkCommandBuffer* cmd_buffers;
-    VkCommandPool    cmd_pool;
-    VkSwapchainKHR   swapchain;
-
-    VkImage*     swapchain_images;
-    VkImageView* image_views;
-
-    VkQueue graphic_queue;
-    VkQueue present_queue;
-
-    VkPhysicalDevice physical_device;
-
-    VkFormat format;
-
-    u32 extent_width;
-    u32 extent_height;
-    u32 image_count;
-    u32 frame;
-
-    u32 graphic_family;
-    u32 present_family;
-
-    Vertex* vertices;
-    usize   vertex_count;
-    usize   vertices_capacity;
-
-    const char* vertex_shader;
-    const char* fragment_shader;
-
-    VmaAllocator      allocator;
-    VkBuffer          vertex_buffers[CMD_BUFFERS];
-    VmaAllocation     vertex_allocations[CMD_BUFFERS];
-    VmaAllocationInfo vertex_infos[CMD_BUFFERS];
-} Window;
+typedef struct Window Window;
 
 typedef struct {
     unsigned int x, y;
@@ -81,7 +38,7 @@ typedef struct {
 extern "C" {
 #endif
 
-Window* survSpawnWindow(const char* name, unsigned int width, unsigned int height, unsigned int x, unsigned int y);
+int survSpawnWindow(Window** pwindow, const char* name, unsigned int width, unsigned int height, unsigned int x, unsigned int y);
 int survDestroyWindow(Window* window);
 
 #ifdef __cplusplus

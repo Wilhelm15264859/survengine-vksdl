@@ -1,21 +1,25 @@
 #ifndef RENDER_H
 #define RENDER_H
 
-#   ifdef ENGINE
-#       include "surv/render/common.h"
-#       include "surv/render/input.h"
-#       include "surv/render/window.h"
+#ifndef CMD_BUFFERS
+#   define CMD_BUFFERS 2
+#endif
 
-#       ifdef __cplusplus
+#include "surv/render/common.h"
+#include "surv/render/input.h"
+#include "surv/render/window.h"
+
+#include "window.h"
+
+#ifdef __cplusplus
 extern "C" {
-#       endif
+#endif
 
-int initVulkan(Window* window);
-void destroyVulkan(Window* window);
+int attachVulkan ( Window* window );
+void detachVulkan ( Window* window );
 
-#       ifdef __cplusplus
+#ifdef __cplusplus
 }
-#       endif
+#endif
 
-#   endif
 #endif /* RENDER_H */
