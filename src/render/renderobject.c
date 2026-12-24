@@ -1,11 +1,9 @@
 #include <stdlib.h>
 
-#include "util.h"
 #include "render.h"
 #include "renderobject.h"
 
 #include "surv/common.h"
-#include "surv/render/common.h"
 #include "surv/render/window.h"
 #include "surv/render/renderobject.h"
 

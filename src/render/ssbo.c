@@ -2,7 +2,6 @@
 #include <stdlib.h>
 
 /* Local */
-#include "surv/render/common.h"
 #include "ssbo.h"
 #include "render.h"
 
@@ -12,14 +11,7 @@
 #include "surv/render/ssbo.h"
 
 
-struct StorageAllocation {
-    Window*           window;
-    VmaAllocationInfo info;
-    VmaAllocation     allocation;
-    VkBuffer          buffer;
-};
-
-int surveGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
+int survGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
     if (!pstorage)
         return FAIL;
 
@@ -32,6 +24,7 @@ int surveGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
         .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE
     };
+
     VmaAllocationCreateInfo alloc_info = {
         .usage = VMA_MEMORY_USAGE_AUTO,
         .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
@@ -54,10 +47,12 @@ int surveGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
 
     return OK;
 }
-void surveGFree(StorageAllocation* storage) {
+
+void survGFree(StorageAllocation* storage) {
     vmaDestroyBuffer(storage->window->allocator, storage->buffer, storage->allocation);
 }
-void surveGMemCpy(StorageAllocation* storage, void* src, usize size) {
+
+void survGMemCpy(StorageAllocation* storage, void* src, usize size) {
     memcpy(storage->info.pMappedData, src, size);
     vmaFlushAllocation(storage->window->allocator, storage->allocation, 0, size);
 }

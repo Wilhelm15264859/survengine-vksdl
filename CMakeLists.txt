@@ -13,8 +13,9 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(SURV_DEBUG          OFF         CACHE BOOL      "Enable or disable debug build")
-set(SURV_BUILD_EXAMPLES OFF         CACHE BOOL      "Enable examples building")
+set(SURV_DEBUG              OFF     CACHE BOOL      "Enable or disable debug build")
+set(SURV_BUILD_EXAMPLES     OFF     CACHE BOOL      "Enable examples building")
+set(SURV_INTERNAL_HEADERS   OFF     CACHE BOOL      "Enable internal headers. Available at '**/*.(c|h)'")
 
 set(CGLM_SHARED         OFF         CACHE BOOL      "" FORCE)
 set(CGLM_STATIC         ON          CACHE BOOL      "" FORCE)
@@ -37,6 +38,9 @@ add_shaders(default_shaders shaders/default.vertex.glsl shaders/default.fragment
 
 add_library(surv_headers INTERFACE)
 target_include_directories(surv_headers INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
+if(SURV_INTERNAL_HEADERS)
+    target_include_directories(surv_headers INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>)
+endif()
 
 add_library(render src/render/window.c
     src/render/render.c
@@ -44,13 +48,7 @@ add_library(render src/render/window.c
     src/render/shader.c
     src/render/texture.c
     src/render/ssbo.c
-    src/render/util.c
 )
-
-if ( SURV_DEBUG )
-    target_compile_definitions(render PRIVATE SHADER_DEBUG)
-    target_compile_definitions(render PRIVATE PROGRAM_DEBUG)
-endif()
 
 target_compile_definitions(render PRIVATE ENGINE RENDER)
 
@@ -58,8 +56,8 @@ target_link_libraries(render PUBLIC SDL3::SDL3 Vulkan::Vulkan GPUOpen::VulkanMem
 
 add_library(core src/core.c)
 target_compile_definitions(core PRIVATE ENGINE)
-target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs default_shaders)
-
+target_link_libraries(core PRIVATE default_shaders)
+target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs)
 if (UNIX)
     target_link_libraries(core PUBLIC m)
 endif()
