@@ -5,7 +5,10 @@
 #   define CMD_BUFFERS 2
 #endif
 
+#include "surv/render/common.h"
+#include "surv/render/input.h"
 #include "surv/render/window.h"
+
 #include "window.h"
 
 #ifdef __cplusplus
