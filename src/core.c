@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 
@@ -7,13 +6,18 @@
 
 #include "surv/core.h"
 #include "surv/common.h"
+#include "surv/render/material.h"
 #include "surv/render/window.h"
 
 #include "render/render.h"
-#include "render/input.h"
+#include "render/material.h"
+#include "input.h"
+#include "default_shaders.h"
 
 #define MAX_DELTA_TIME 0.1
 
+static const char* appname = "surv-app";
+static unsigned int appversion = SURV_MAKE_VERSION(0, 0, 1);
 
 static struct {
     int status;
@@ -46,25 +50,38 @@ void survStopPlay ( void ) {
 void survSetTitle ( const char _title[64] ) {
     memcpy(state.title, _title, MIN(strlen(_title), 64));
 }
+void survSetApplicationName(const char* name) {
+    appname = name;
+}
+const char* survGetApplicationName(void) {
+    return appname;
+}
+void survSetApplicationVersion(unsigned int major, unsigned int minor, unsigned int patch) {
+    appversion = SURV_MAKE_VERSION(major, minor, patch);
+}
+unsigned int survGetApplicationVersion( void ) {
+    return appversion;
+}
 static void pollEvents ( void ) {
     SDL_Event event;
     union InputEvents e;
     handler h;
-    enum InputEventType type;
     while ( SDL_PollEvent ( &event ) ) {
         switch (event.type)
         {
         case SDL_EVENT_MOUSE_MOTION:
             e.mm.xrel = event.motion.xrel;
             e.mm.yrel = event.motion.yrel;
-            if ((h = getEventHandler(type = INPUT_EVENT_MOUSE_MOTION)) != NULL) h ((InputEvent) {.type = type, .event = e});
+            h = getEventHandler(INPUT_EVENT_MOUSE_MOTION);
+            if (h != NULL) h ((InputEvent) {.type = INPUT_EVENT_MOUSE_MOTION, .event = e});
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
             e.mb.action = event.type - SDL_EVENT_MOUSE_BUTTON_DOWN + SURV_ACTION_PRESS;
             e.mb.button = event.button.button;
             e.mb.x = event.button.x;
             e.mb.y = event.button.y;
-            if ((h = getEventHandler(type = INPUT_EVENT_MOUSE_BUTTON)) != NULL) h ((InputEvent) {.type = type, .event = e});
+            h = getEventHandler(INPUT_EVENT_MOUSE_BUTTON);
+            if (h != NULL) h ((InputEvent) {.type = INPUT_EVENT_MOUSE_BUTTON, .event = e});
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
@@ -73,7 +90,8 @@ static void pollEvents ( void ) {
             e.k.key = event.key.key;
             e.k.mod = event.key.mod;
             e.k.scancode = event.key.scancode;
-            if ((h = getEventHandler(type = INPUT_EVENT_KEY)) != NULL) h ((InputEvent) {.type = type, .event = e});
+            h = getEventHandler(INPUT_EVENT_KEY);
+            if (h != NULL) h ((InputEvent) {.type = INPUT_EVENT_KEY, .event = e});
             break;
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -107,6 +125,11 @@ int main ( int argc, const char* argv[] ) {
         state.playing = 0;
     }
 
+	survMakeMaterial(&getRenderEngine()->defaultMaterial, 2,
+		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT, "main", (File) {default_vertex, default_vertex_size}},
+		(Shader) { SURV_SHADER_STAGE_FRAGMENT_BIT, "main", (File) {default_fragment, default_fragment_size}}
+	);
+
     u64 last_time = SDL_GetPerformanceCounter ( );
     const double perf_freq = (double)SDL_GetPerformanceFrequency ( );
 
@@ -119,6 +142,7 @@ int main ( int argc, const char* argv[] ) {
         state.payload.delta = delta;
 
         if ( state.nextScene ) {
+            vkDeviceWaitIdle(getRenderEngine()->device);
             if ( state.sterm ) state.sterm ( &state.payload );
             applyScene ( );
             state.nextScene = NULL;
@@ -127,15 +151,16 @@ int main ( int argc, const char* argv[] ) {
         if ( state.supdate ) state.supdate ( &state.payload );
         
         // survWindowClear( state.payload.rootwin );
+	    survSetCurrentMaterial(state.payload.rootwin, getRenderEngine()->defaultMaterial);
         if ( state.srender ) state.srender ( &state.payload );
-        if (draw(state.payload.rootwin) == FAIL) {
-            survSetExitCode ( -1 );
-            survStopPlay ( );
-        }
+        
         pollEvents ( );
     }
     
+    vkDeviceWaitIdle(getRenderEngine()->device);
     if ( state.sterm ) state.sterm ( &state.payload );
+    survDestroyMaterial(getRenderEngine()->defaultMaterial);
+    getRenderEngine()->defaultMaterial = NULL;
     postterminate();
     survDestroyWindow( state.payload.rootwin );
     return state.status;

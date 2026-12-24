@@ -44,20 +44,22 @@ endif()
 
 add_library(render src/render/window.c
     src/render/render.c
-    src/render/renderobject.c
-    src/render/shader.c
-    src/render/input.c
+    src/render/material.c
+    # src/render/input.c
     # src/render/texture.c
     src/render/ssbo.c
+    src/render/vertexbuffer.c
 )
 
 target_compile_definitions(render PRIVATE ENGINE RENDER)
 
 target_link_libraries(render PUBLIC SDL3::SDL3 Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator PRIVATE surv_headers gl stb::image vma)
 
-add_library(core src/core.c)
+add_library(core
+    src/core.c
+    src/input.c)
 target_compile_definitions(core PRIVATE ENGINE)
-target_link_libraries(core PRIVATE default_shaders)
+target_link_libraries(core PUBLIC default_shaders)
 target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs)
 if (UNIX)
     target_link_libraries(core PUBLIC m)

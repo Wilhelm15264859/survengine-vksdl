@@ -1,20 +1,23 @@
+#include <stddef.h>
+
+#include "cglm/struct.h"
+
 #include "surv/core.h"
 #include "surv/common.h"
 
-#include "surv/render/texture.h"
+#include "surv/file.h"
+// #include "surv/render/texture.h"
+#include "surv/render/render.h"
+#include "surv/render/vertexbuffer.h"
 #include "surv/render/window.h"
-#include "surv/render/shader.h"
-#include "surv/render/renderobject.h"
-#include "cglm/struct.h"
-#include <stddef.h>
-#include "shaders.h"
+#include "surv/render/material.h"
+#include "tritest_shaders.h"
 
 typedef struct {
-    window_t window;
-    shaderprogram_t program;
-    renderobject_t triangle;
-	texture_t texture;
-
+	SurvVertexBuffer* trianglebuff;
+	SurvRenderMaterial* trianglemat;
+	u32 vertexcount;
+	
     float angle;
     float time_acc;
     vec3s pos;
@@ -23,63 +26,61 @@ typedef struct {
 
 typedef struct {
     vec3s pos;
-	vec2s uv;
     vec3s color;
 } Vertex;
 
-static TriangleSceneData state;
+static TriangleSceneData state = {
+	.trianglebuff = NULL,
+	.vertexcount = 3,
+};
 
-static void onInit ( Payload* payload ) {
-	TriangleSceneData* data = payload->ptr;
-
+static void setupParams (TriangleSceneData* data) {
 	data->angle = 0.0f;
 	data->time_acc = 0.0f;
 	data->pos = (vec3s){{ 0.0f, 0.0f, 0.0f }};
 	data->campos = (vec3s){{ 0.0f, 0.0f, 3.0f }};
 
-	setShaderVertex ( payload->rootwin, triangle_vertex_glsl_spv, triangle_vertex_glsl_spv_size );
-	setShaderFragment ( payload->rootwin, triangle_fragment_glsl_spv, triangle_fragment_glsl_spv_size );
+}
 
+static File TRIANGLE_VERTEX;
+static File TRIANGLE_FRAGMENT;
+
+static void onInit ( Payload* payload ) {
+	TriangleSceneData* data = payload->ptr;
+	TRIANGLE_VERTEX = (File) {		triangle_vertex,	triangle_vertex_size };
+	TRIANGLE_FRAGMENT = (File) { 	triangle_fragment,	triangle_fragment_size };
+
+	setupParams(data);
+	survMakeMaterial ( &data->trianglemat, 2,
+		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT,	"main",	TRIANGLE_VERTEX		},
+		(Shader) { SURV_SHADER_STAGE_FRAGMENT_BIT,	"main",	TRIANGLE_FRAGMENT	}
+	);
+
+	SurvVertexAttribute attrs[] = {
+		{0, 0, SURV_VERTEX_VEC3, offsetof(Vertex, pos)},
+		{1, 0, SURV_VERTEX_VEC3, offsetof(Vertex, color)},
+	};
+	SurvVertexBinding bind = {
+		.binding = 0,
+		.stride = sizeof(Vertex),
+		.rate = SURV_INPUT_RATE_VERTEX
+	};
+	survSetVertexAttributes(attrs, 2);
+	survSetVertexBindings(&bind, 1);
 	static const Vertex vertices[] = {
-		{ { -0.5f, -0.5f, 0.0f }, {0.0f, 0.0f}, { 1.0f, 0.0f, 0.0f } },
-		{ {  0.5f, -0.5f, 0.0f }, {1.0f, 0.0f}, { 0.0f, 1.0f, 0.0f } },
-		{ {  0.0f,  0.5f, 0.0f }, {0.5f, 1.0f}, { 0.0f, 0.0f, 1.0f } },
+		{ { -0.5f, -0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f } },
+		{ {  0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f } },
+		{ {  0.0f,  0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f } },
 	};
 
-	static const vertexattrib_t attribs[] = {
-		{ 0, 3, SURV_TYPE_FLOAT, false, offsetof ( Vertex, pos )	},
-		{ 1, 2, SURV_TYPE_FLOAT, false, offsetof ( Vertex, uv )		},
-		{ 2, 3, SURV_TYPE_FLOAT, false, offsetof ( Vertex, color )	},
-	};
+	data->vertexcount = sizeof(vertices) / sizeof(Vertex);
 
-	survSpawnRenderObject ( &data->triangle, data->window );
-	survRenderObjectSetData ( 
-		data->window,
-		data->triangle,
-		vertices,
-		sizeof ( Vertex ),
-		sizeof ( vertices ) / sizeof ( Vertex ),
-		NULL,
-		0,
-		attribs,
-		sizeof ( attribs ) / sizeof ( vertexattrib_t ),
-		SURV_DRAW_TRIANGLES,
-		SURV_USAGE_STATIC_DRAW
-	);
-	survSpawnTextureFromFile(
-		&data->texture, data->window, "testpic.png",
-		SURV_FILTER_NEAREST,
-		SURV_WRAP_REPEAT
-	);
+	survVBCreate(&data->trianglebuff, sizeof(vertices));
+	survVBWrite(data->trianglebuff, vertices, 0, sizeof(vertices));
 }
 
 static void onUpdate ( Payload* payload ) {
 	TriangleSceneData* data = (TriangleSceneData*)payload->ptr;
-
-	if ( survWindowShouldClose ( data->window ) ) {
-		survStopPlay ( );
-		return;
-	}
 
 	float dt = (float) payload->delta;
 	data->time_acc += dt;
@@ -90,36 +91,34 @@ static void onUpdate ( Payload* payload ) {
 static void onRender ( Payload* payload ) {
 	TriangleSceneData* data = (TriangleSceneData*)payload->ptr;
 
-	mat4s model = glms_mat4_identity ( );
-	model = glms_translate ( model, data->pos );
-	model = glms_rotate_y ( model, data->angle );
+	// mat4s model = glms_mat4_identity ( );
+	// model = glms_translate ( model, data->pos );
+	// model = glms_rotate_y ( model, data->angle );
 
-	mat4s view = glms_lookat (
-		data->campos,
-		(vec3s){{ 0.0f, 0.0f, 0.0f }},
-		(vec3s){{ 0.0f, 1.0f, 0.0f }}
-	);
-	mat4s proj = glms_perspective ( glm_rad ( 60.0f ), (float)DEFAULT_WIDTH / (float)DEFAULT_HEIGHT, 0.1f, 100.0f );
-	survTextureBind ( data->window, data->texture, 0 );
-	survSpSetInt  ( data->window, data->program, "u_Texture", 0 );
-	survSpSetMat4 ( data->window, data->program, "u_Model",      (const float*)model.raw );
-	survSpSetMat4 ( data->window, data->program, "u_View",       (const float*)view.raw );
-	survSpSetMat4 ( data->window, data->program, "u_Projection", (const float*)proj.raw );
+	// mat4s view = glms_lookat (
+	// 	data->campos,
+	// 	(vec3s){{ 0.0f, 0.0f, 0.0f }},
+	// 	(vec3s){{ 0.0f, 1.0f, 0.0f }}
+	// );
+	// mat4s proj = glms_perspective ( glm_rad ( 60.0f ), (float)DEFAULT_WIDTH / (float)DEFAULT_HEIGHT, 0.1f, 100.0f );
+	// survTextureBind ( payload->rootwin, data->texture, 0 );
+	// survSpSetInt  ( payload->rootwin, data->program, "u_Texture", 0 );
+	// survSpSetMat4 ( payload->rootwin, data->program, "u_Model",      (const float*)model.raw );
+	// survSpSetMat4 ( payload->rootwin, data->program, "u_View",       (const float*)view.raw );
+	// survSpSetMat4 ( payload->rootwin, data->program, "u_Projection", (const float*)proj.raw );
 
 
-	survRenderObjectDraw ( data->window, data->triangle, data->program );
-	survRenderObjectDraw ( data->window, data->triangle, data->program );
+	// survRenderObjectDraw ( payload->rootwin, data->triangle, data->program );
+	// survSetCurrentMaterial(payload->rootwin, data->trianglemat);
+	survDrawVertices(payload->rootwin, data->trianglebuff, data->vertexcount);
 }
 
 static void onTerminate ( Payload* payload ) {
 	TriangleSceneData* data = (TriangleSceneData*)payload->ptr;
-
-	survDropRenderObject ( data->window, data->triangle );
-	survDestroyProgram ( data->window, data->program );
-	survDestroyWindow ( data->window );
-	survDropRenderObject ( data->window, data->triangle );
-	survDestroyProgram ( data->window, data->program );
-	survDestroyWindow ( data->window );
+	
+	survVBDestroy(&data->trianglebuff);
+	survDestroyMaterial(data->trianglemat);
+	data->trianglemat = NULL;
 }
 
 static const Scene game = {
@@ -132,7 +131,7 @@ static const Scene game = {
 
 
 int preinit ( void ) {
-	survSetTitle ( "Triangle test - Surv Engine" );
+	// survSetTitle ( "Triangle test - Surv Engine" );
 	survLoadScene ( &game );
 	return OK;
 }

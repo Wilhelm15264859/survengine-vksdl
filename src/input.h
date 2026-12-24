@@ -1,7 +1,7 @@
 #ifndef INPUT_H
 #define INPUT_H
 
-#include "surv/render/input.h"
+#include "surv/input.h"
 typedef void (*handler)(InputEvent);
 
 handler getEventHandler(enum InputEventType);

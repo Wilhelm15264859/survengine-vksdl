@@ -1,5 +1,5 @@
 #include "surv/common.h"
-#include "surv/render/input.h"
+#include "surv/input.h"
 
 #include "input.h"
 

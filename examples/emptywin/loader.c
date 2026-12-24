@@ -2,10 +2,14 @@
 
 #include "surv/core.h"
 #include "surv/common.h"
-#include "surv/render/input.h"
+#include "surv/input.h"
+#include "surv/render/material.h"
 
 static void keyhandler(InputEvent event);
 static void mousebtnhandler(InputEvent event);
+
+static void init(Payload* pl) {
+}
 
 static const EventHandler handlers[] = {
 	[INPUT_EVENT_KEY] = {.fn = keyhandler},
@@ -27,8 +31,13 @@ void mousebtnhandler(InputEvent event) {
 	}
 }
 
+const Scene scene = {
+	.init = init
+};
+
 int preinit ( void ) {
 	survUploadHandlers(handlers, 2u);
+	survLoadScene(&scene);
 	return OK;
 }
 

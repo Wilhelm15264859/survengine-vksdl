@@ -7,30 +7,34 @@
 
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
+#include <vulkan/vulkan_core.h>
 
 
 /* PUBLIC  */
-#include "surv/core.h"
 #include "surv/common.h"
+#include "surv/render/render.h"
+#include "surv/core.h"
+#include "surv/render/vertexbuffer.h"
+#include "surv/render/vma.h"
 #include "surv/render/window.h"
-#include "surv/render/renderobject.h"
 /* INTERNAL */
-#include "window.h"
 #include "render.h"
-#include "renderobject.h"
+#include "window.h"
+#include "material.h"
+#include "vertexbuffer.h"
 
+static RenderEngine renderEngine;
 
 #define NO_FAMILY UINT32_MAX
 
-int initVMA(Window* window) {
+int initVMA() {
     VmaAllocatorCreateInfo allocator_info = {
-        .physicalDevice = window->physical_device,
-        .device = window->device,
-        .instance = window->instance,
+        .physicalDevice = renderEngine.physical_device,
+        .device = renderEngine.device,
+        .instance = renderEngine.instance,
         .vulkanApiVersion = VK_API_VERSION_1_3
     };
-    if (vmaCreateAllocator(&allocator_info, &window->allocator) != VK_SUCCESS) {
-        detachVulkan(window);
+    if (vmaCreateAllocator(&allocator_info, &renderEngine.allocator) != VK_SUCCESS) {
         return FAIL;
     }
 
@@ -40,32 +44,27 @@ int initVMA(Window* window) {
 int allocaImages(Window* window) {
     u32 images_count = 0;
     if (vkGetSwapchainImagesKHR(
-        window->device, window->swapchain, &images_count, NULL
-    ) != VK_SUCCESS || images_count == 0) goto fail;
+        renderEngine.device, window->swapchain, &images_count, NULL
+    ) != VK_SUCCESS || images_count == 0) return FAIL;
 
     window->image_count      = images_count;
     window->swapchain_images = calloc(images_count, sizeof(VkImage));
     window->image_views      = calloc(images_count, sizeof(VkImageView));
     window->render_done      = calloc(images_count, sizeof(VkSemaphore));
-    window->image_ready      = calloc(CMD_BUFFERS, sizeof(VkSemaphore));
-    window->in_flight        = calloc(CMD_BUFFERS, sizeof(VkFence));
     if (
         window->swapchain_images == NULL ||
         window->image_views == NULL ||
-        window->render_done == NULL ||
-        window->image_ready == NULL ||
-        window->in_flight == NULL
-    ) goto fail;
+        window->render_done == NULL
+    ) return FAIL;
 
-    if (vkGetSwapchainImagesKHR(window->device, window->swapchain, &images_count, window->swapchain_images) != VK_SUCCESS) {
-        goto fail;
-    }
+    if (vkGetSwapchainImagesKHR(
+        renderEngine.device,
+        window->swapchain,
+        &images_count,
+        window->swapchain_images
+    ) != VK_SUCCESS) return FAIL;
 
     return OK;
-
-    fail:
-    detachVulkan(window);
-    return FAIL;
 }
 
 int setImageViews(Window* window) {
@@ -93,8 +92,7 @@ int setImageViews(Window* window) {
             }
         };
         VkImageView view = VK_NULL_HANDLE;
-        if (vkCreateImageView(window->device, &image_view_info, NULL, &view) != VK_SUCCESS) {
-            detachVulkan(window);
+        if (vkCreateImageView(renderEngine.device, &image_view_info, NULL, &view) != VK_SUCCESS) {
             return FAIL;
         }
         window->image_views[i] = view;
@@ -114,7 +112,7 @@ int setRenderDone(Window* window) {
     usize i = 0;
     while (i < window->image_count) {
         VkSemaphore semaphore = VK_NULL_HANDLE;
-        if (vkCreateSemaphore(window->device, &semaphore_info, NULL, &semaphore) != VK_SUCCESS) {
+        if (vkCreateSemaphore(renderEngine.device, &semaphore_info, NULL, &semaphore) != VK_SUCCESS) {
             detachVulkan(window);
             return FAIL;
         }
@@ -126,6 +124,8 @@ int setRenderDone(Window* window) {
 }
 
 int setImageReady(Window* window) {
+    window->image_ready = calloc(CMD_BUFFERS, sizeof(VkSemaphore));
+    if (!window->image_ready) return FAIL;
     VkSemaphoreCreateInfo semaphore_info = {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
         .pNext = NULL,
@@ -135,8 +135,7 @@ int setImageReady(Window* window) {
     usize i = 0;
     while (i < CMD_BUFFERS) {
         VkSemaphore semaphore = VK_NULL_HANDLE;
-        if (vkCreateSemaphore(window->device, &semaphore_info, NULL, &semaphore) != VK_SUCCESS) {
-            detachVulkan(window);
+        if (vkCreateSemaphore(renderEngine.device, &semaphore_info, NULL, &semaphore) != VK_SUCCESS) {
             return FAIL;
         }
         window->image_ready[i] = semaphore;
@@ -147,6 +146,8 @@ int setImageReady(Window* window) {
 }
 
 int setInFlight(Window* window) {
+    window->in_flight = calloc(CMD_BUFFERS, sizeof(VkFence));
+    if (!window->in_flight) return FAIL;
     VkFenceCreateInfo fence_info = {
         .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
         .pNext = NULL,
@@ -155,8 +156,7 @@ int setInFlight(Window* window) {
     usize i = 0;
     while (i < CMD_BUFFERS) {
         VkFence fence = VK_NULL_HANDLE;
-        if (vkCreateFence(window->device, &fence_info, NULL, &fence) != VK_SUCCESS) {
-            detachVulkan(window);
+        if (vkCreateFence(renderEngine.device, &fence_info, NULL, &fence) != VK_SUCCESS) {
             return FAIL;
         }
         window->in_flight[i] = fence;
@@ -414,25 +414,25 @@ int attachVulkan(Window* window) {
     uint32_t api_version = VK_API_VERSION_1_4;
     if (vkEnumerateInstanceVersion(&api_version) != VK_SUCCESS) goto fail;
     if (api_version < VK_API_VERSION_1_3) goto fail;
-    if (api_version > VK_API_VERSION_1_4)
-        api_version = VK_API_VERSION_1_4;
+    api_version = MIN(api_version, VK_API_VERSION_1_4);
 
     VkApplicationInfo info = {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pNext = NULL,
-        .pApplicationName = "sruv-app",
-        .applicationVersion = VK_MAKE_VERSION(0, 0, 1),
-        .pEngineName = "surv-engine",
-        .engineVersion = 0,
+        .pApplicationName = survGetApplicationName(),
+        .applicationVersion = survGetApplicationVersion(),
+        .pEngineName = "survengine",
+        .engineVersion = VK_MAKE_VERSION(0, 1, 0),
         .apiVersion = api_version
     };
+    const char* layers[] = { "VK_LAYER_KHRONOS_validation" };
 
     VkInstanceCreateInfo instance_info = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pNext = NULL,
         .flags = 0,
-        .enabledLayerCount = 0,
-        .ppEnabledLayerNames = NULL,
+        .enabledLayerCount = 1,
+        .ppEnabledLayerNames = layers,
         .pApplicationInfo = &info
     };
 
@@ -444,7 +444,7 @@ int attachVulkan(Window* window) {
 
     VkInstance instance = VK_NULL_HANDLE;
     if (vkCreateInstance(&instance_info, NULL, &instance) != VK_SUCCESS) goto fail;
-    window->instance = instance;
+    renderEngine.instance = instance;
 
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     if (!SDL_Vulkan_CreateSurface(window->source_win, instance, NULL, &surface)) goto fail;
@@ -568,7 +568,7 @@ int attachVulkan(Window* window) {
     if (vkCreateDevice(
         using_physical_device, &device_info, NULL, &device
     ) != VK_SUCCESS) goto fail;
-    window->device = device;
+    renderEngine.device = device;
 
     VkQueue graphic_queue = VK_NULL_HANDLE;
     vkGetDeviceQueue(device, graphic, 0, &graphic_queue);
@@ -608,7 +608,7 @@ int attachVulkan(Window* window) {
     if (vkCreateCommandPool(
         device, &cmd_pool_info, NULL, &pool
     ) != VK_SUCCESS) goto fail;
-    window->cmd_pool = pool;
+    renderEngine.cmd_pool = pool;
 
     VkCommandBufferAllocateInfo cmd_buffers_alloca_info = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
@@ -624,94 +624,89 @@ int attachVulkan(Window* window) {
         device, &cmd_buffers_alloca_info, window->cmd_buffers
     ) != VK_SUCCESS) goto fail;
 
-    window->physical_device = using_physical_device;
-    window->graphic_family  = graphic;
-    window->present_family  = present;
-    window->graphic_queue   = graphic_queue;
-    window->present_queue   = present_queue;
+    renderEngine.physical_device = using_physical_device;
+    renderEngine.graphic_family  = graphic;
+    renderEngine.present_family  = present;
+    renderEngine.graphic_queue   = graphic_queue;
+    renderEngine.present_queue   = present_queue;
     window->frame           = 0;
 
-    if (allocaImages(window)  != OK) return FAIL;
-    if (setImageViews(window) != OK) return FAIL;
-    if (setImageReady(window) != OK) return FAIL;
-    if (setRenderDone(window) != OK) return FAIL;
-    if (setInFlight(window)   != OK) return FAIL;
-
-    if (initRender(window) != OK) goto fail;
-
-    return initVMA(window);
+    if (allocaImages(window)    != OK) goto fail;
+    if (setImageViews(window)   != OK) goto fail;
+    if (setImageReady(window)   != OK) goto fail;
+    if (setRenderDone(window)   != OK) goto fail;
+    if (setInFlight(window)     != OK) goto fail;
+    if (initVMA()               != OK) goto fail;
+    return OK;
 
 fail:
     detachVulkan(window);
     return FAIL;
 }
 
-void clearVk(Window* window) {
+void clearSwapchain(Window* window) {
     usize i = 0;
-    while (i < CMD_BUFFERS) {
-        if (window->in_flight) vkDestroyFence(window->device, window->in_flight[i], NULL);
-        if (window->image_ready) vkDestroySemaphore(window->device, window->image_ready[i], NULL);
-        i++;
-    }
-    i = 0;
     while (i < window->image_count) {
-        if (window->render_done) vkDestroySemaphore(window->device, window->render_done[i], NULL);
-        if (window->image_views) vkDestroyImageView(window->device, window->image_views[i], NULL);
+        if (window->render_done) vkDestroySemaphore(renderEngine.device, window->render_done[i], NULL);
+        if (window->image_views) vkDestroyImageView(renderEngine.device, window->image_views[i], NULL);
         i++;
     }
 
-    free(window->in_flight);
-    free(window->image_ready);
     free(window->render_done);
     free(window->image_views);
     free(window->swapchain_images);
-    window->in_flight        = NULL;
-    window->image_ready      = NULL;
     window->render_done      = NULL;
     window->image_views      = NULL;
     window->swapchain_images = NULL;
     window->image_count      = 0;
 }
+void clearSync(Window* window) {
+    if (renderEngine.device != VK_NULL_HANDLE) {
+        for (usize i = 0; i < CMD_BUFFERS; i ++) {
+            if (window->in_flight)      vkDestroyFence(renderEngine.device, window->in_flight[i], NULL);
+            if (window->image_ready)    vkDestroySemaphore(renderEngine.device, window->image_ready[i], NULL);
+        }
+    }
+    free(window->in_flight);
+    free(window->image_ready);
+
+    window->in_flight        = NULL;
+    window->image_ready      = NULL;
+}
 
 void detachVulkan(Window* window) {
-    VkDevice device = window->device;
+    VkDevice device = renderEngine.device;
 
     if (device != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(device);
 
-        clearVk(window);
-
+        clearSwapchain(window);
+        clearSync(window);
         vkDestroyPipeline(device, window->pipeline, NULL);
         vkDestroyPipelineLayout(device, window->pipeline_layout, NULL);
 
-        if (window->allocator != VK_NULL_HANDLE) {
-            for (u32 i = 0; i < CMD_BUFFERS; i++) {
-                vmaDestroyBuffer(
-                    window->allocator,
-                    window->vertex_buffers[i],
-                    window->vertex_allocations[i]
-                );
-            }
-            vmaDestroyAllocator(window->allocator);
+        if (renderEngine.allocator != VK_NULL_HANDLE) {
+            vmaDestroyAllocator(renderEngine.allocator);
         }
 
-        vkDestroyCommandPool(device, window->cmd_pool, NULL);
+        vkDestroyCommandPool(device, renderEngine.cmd_pool, NULL);
         vkDestroySwapchainKHR(device, window->swapchain, NULL);
         vkDestroyDevice(device, NULL);
     }
 
     free(window->cmd_buffers);
-    free(window->vertices);
 
-    if (window->instance != VK_NULL_HANDLE) {
+    if (renderEngine.instance != VK_NULL_HANDLE) {
         if (window->surface != VK_NULL_HANDLE)
-            SDL_Vulkan_DestroySurface(window->instance, window->surface, NULL);
-        vkDestroyInstance(window->instance, NULL);
+            SDL_Vulkan_DestroySurface(renderEngine.instance, window->surface, NULL);
+        vkDestroyInstance(renderEngine.instance, NULL);
     }
 
     SDL_Window* source_win = window->source_win;
     memset(window, 0, sizeof *window);
     window->source_win = source_win;
+
+    memset(&renderEngine, 0, sizeof(renderEngine));
 }
 
 void cmdPipelineBarrier2(
@@ -855,17 +850,17 @@ int recreate(Window* window) {
         (SDL_GetWindowFlags(window->source_win) & SDL_WINDOW_MINIMIZED)
     ) return OK;
 
-    vkDeviceWaitIdle(window->device);
+    vkDeviceWaitIdle(renderEngine.device);
 
     VkSwapchainKHR old = window->swapchain;
     VkSwapchainKHR swapchain = createSwapchainKHR(
-        window->physical_device,
-        window->device,
+        renderEngine.physical_device,
+        renderEngine.device,
         window->surface,
         width,
         height,
-        window->graphic_family,
-        window->present_family,
+        renderEngine.graphic_family,
+        renderEngine.present_family,
         old,
 
         &window->format,
@@ -878,72 +873,17 @@ int recreate(Window* window) {
         return FAIL;
     }
 
-    clearVk(window);
-    vkDestroySwapchainKHR(window->device, old, NULL);
+    clearSwapchain(window);
+    vkDestroySwapchainKHR(renderEngine.device, old, NULL);
     window->swapchain = swapchain;
 
     if (allocaImages(window)  != OK) return FAIL;
     if (setImageViews(window) != OK) return FAIL;
-    if (setImageReady(window) != OK) return FAIL;
-    if (setRenderDone(window) != OK) return FAIL;
-    return setInFlight(window);
+    return setRenderDone(window);
 }
 
-static int createVertexBuffer(Window* window, u32 frame, usize capacity) {
-    VkBufferCreateInfo buffer_info = {
-        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-        .size = capacity * sizeof(Vertex),
-        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-        .sharingMode = VK_SHARING_MODE_EXCLUSIVE
-    };
-    VmaAllocationCreateInfo alloc_info = {
-        .usage = VMA_MEMORY_USAGE_AUTO,
-        .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                 VMA_ALLOCATION_CREATE_MAPPED_BIT
-    };
-
-    VkBuffer buffer = VK_NULL_HANDLE;
-    VmaAllocation allocation = VK_NULL_HANDLE;
-    VmaAllocationInfo info;
-    if (vmaCreateBuffer(
-        window->allocator, &buffer_info, &alloc_info,
-        &buffer, &allocation, &info
-    ) != VK_SUCCESS) return FAIL;
-
-    vmaDestroyBuffer(
-        window->allocator,
-        window->vertex_buffers[frame],
-        window->vertex_allocations[frame]
-    );
-    window->vertex_buffers[frame]         = buffer;
-    window->vertex_allocations[frame]     = allocation;
-    window->vertex_infos[frame]           = info;
-    window->vertex_buffer_capacity[frame] = capacity;
-    window->vertices_dirty[frame]         = true;
-    return OK;
-}
-
-static int uploadVertices(Window* window) {
-    u32 frame = window->frame;
-    if (!window->vertices_dirty[frame] || window->vertex_count == 0) return OK;
-
-    if (
-        window->vertex_count > window->vertex_buffer_capacity[frame] &&
-        createVertexBuffer(window, frame, window->vertices_capacity) != OK
-    ) return FAIL;
-
-    VkDeviceSize size = window->vertex_count * sizeof(Vertex);
-    memcpy(window->vertex_infos[frame].pMappedData, window->vertices, size);
-    if (vmaFlushAllocation(
-        window->allocator, window->vertex_allocations[frame], 0, size
-    ) != VK_SUCCESS) return FAIL;
-
-    window->vertices_dirty[frame] = false;
-    return OK;
-}
-
-static void drawVertices(Window* window) {
-    if (window->pipeline == VK_NULL_HANDLE || window->vertex_count == 0) return;
+static void drawVertices(Window* window, SurvVertexBuffer* vb, u32 vertex_count) {
+    if (window->pipeline == VK_NULL_HANDLE || vertex_count == 0) return;
 
     VkCommandBuffer cmd = window->cmd_buffers[window->frame];
     VkViewport viewport = {
@@ -963,26 +903,24 @@ static void drawVertices(Window* window) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, window->pipeline);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    vkCmdBindVertexBuffers(cmd, 0, 1, &window->vertex_buffers[window->frame], &offset);
-    vkCmdDraw(cmd, (u32)window->vertex_count, 1, 0, 0);
+    vkCmdBindVertexBuffers(cmd, 0, 1, &vb->buffer, &offset);
+    vkCmdDraw(cmd, vertex_count, 1, 0, 0);
 }
 
-int draw(Window* window) {
-    if (window->device == VK_NULL_HANDLE) return FAIL;
+int survDrawVertices(Window* window, SurvVertexBuffer* vb, u32 vertex_count) {
+    if (renderEngine.device == VK_NULL_HANDLE) return FAIL;
 
     if (vkWaitForFences(
-        window->device,
+        renderEngine.device,
         1,
         &window->in_flight[window->frame],
         VK_TRUE,
         UINT64_MAX
     ) != VK_SUCCESS) return FAIL;
 
-    if (uploadVertices(window) != OK) return FAIL;
-
     u32 index = 0;
     VkResult acquired = vkAcquireNextImageKHR(
-        window->device,
+        renderEngine.device,
         window->swapchain,
         UINT64_MAX,
         window->image_ready[window->frame],
@@ -1048,7 +986,7 @@ int draw(Window* window) {
         .pStencilAttachment = NULL
     };
     vkCmdBeginRendering(window->cmd_buffers[window->frame], &rendering_info);
-    drawVertices(window);
+    drawVertices(window, vb, vertex_count);
     vkCmdEndRendering(window->cmd_buffers[window->frame]);
 
     cmdPipelineBarrier2(
@@ -1060,10 +998,10 @@ int draw(Window* window) {
     if (vkEndCommandBuffer(window->cmd_buffers[window->frame]) != VK_SUCCESS)
         goto broken;
 
-    if (vkResetFences(window->device, 1, &window->in_flight[window->frame]) != VK_SUCCESS)
+    if (vkResetFences(renderEngine.device, 1, &window->in_flight[window->frame]) != VK_SUCCESS)
         goto broken;
     if (queueSubmit2(
-        window->graphic_queue,
+        renderEngine.graphic_queue,
         window->cmd_buffers[window->frame],
         window->image_ready[window->frame],
         window->render_done[index],
@@ -1071,7 +1009,7 @@ int draw(Window* window) {
     ) != VK_SUCCESS) goto broken;
 
     VkResult presented = queuePresentKHR(
-        window->present_queue,
+        renderEngine.present_queue,
         window->swapchain,
         index,
         window->render_done[index]
@@ -1090,190 +1028,7 @@ broken:
     recreate(window);
     return FAIL;
 }
-
-int createVertexBuffers(Window* window) {
-    for (u32 i = 0; i < CMD_BUFFERS; i++) {
-        if (createVertexBuffer(window, i, VERTICES_SIZE) != OK) return FAIL;
-    }
-    return OK;
+RenderEngine* getRenderEngine ( void ) {
+    return &renderEngine;
 }
 
-static VkShaderModule createShaderModule(VkDevice device, const char* code, usize size) {
-    if (code == NULL || size == 0 || size % 4 != 0) return VK_NULL_HANDLE;
-
-    VkShaderModuleCreateInfo info = {
-        .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-        .codeSize = size,
-        .pCode = (const u32*)code
-    };
-    VkShaderModule module = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(device, &info, NULL, &module) != VK_SUCCESS)
-        return VK_NULL_HANDLE;
-    return module;
-}
-
-static VkPipeline createPipeline(
-    Window* window,
-    VkPipelineLayout layout,
-    VkShaderModule vertex_shader,
-    VkShaderModule fragment_shader
-) {
-    VkPipelineShaderStageCreateInfo stages[] = {
-        {
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-            .stage = VK_SHADER_STAGE_VERTEX_BIT,
-            .module = vertex_shader,
-            .pName = "main"
-        },
-        {
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-            .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
-            .module = fragment_shader,
-            .pName = "main"
-        }
-    };
-
-    VkVertexInputBindingDescription binding = {
-        .binding = 0,
-        .stride = sizeof(Vertex),
-        .inputRate = VK_VERTEX_INPUT_RATE_VERTEX
-    };
-    VkVertexInputAttributeDescription attributes[] = {
-        {
-            .location = 0,
-            .binding = 0,
-            .format = VK_FORMAT_R32G32B32_SFLOAT,
-            .offset = offsetof(Vertex, position)
-        },
-        {
-            .location = 1,
-            .binding = 0,
-            .format = VK_FORMAT_R8G8B8A8_UNORM,
-            .offset = offsetof(Vertex, color)
-        }
-    };
-    VkPipelineVertexInputStateCreateInfo vertex_input_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-        .vertexBindingDescriptionCount = 1,
-        .pVertexBindingDescriptions = &binding,
-        .vertexAttributeDescriptionCount = 2,
-        .pVertexAttributeDescriptions = attributes
-    };
-    VkPipelineInputAssemblyStateCreateInfo input_asm_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
-        .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
-        .primitiveRestartEnable = VK_FALSE
-    };
-
-    VkPipelineViewportStateCreateInfo viewport_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
-        .viewportCount = 1,
-        .scissorCount = 1
-    };
-    VkDynamicState dynamic_states[] = {
-        VK_DYNAMIC_STATE_VIEWPORT,
-        VK_DYNAMIC_STATE_SCISSOR
-    };
-    VkPipelineDynamicStateCreateInfo dynamic_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-        .dynamicStateCount = 2,
-        .pDynamicStates = dynamic_states
-    };
-
-    VkPipelineRasterizationStateCreateInfo rasterization_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-        .polygonMode = VK_POLYGON_MODE_FILL,
-        .cullMode = VK_CULL_MODE_NONE,
-        .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
-        .lineWidth = 1.0f
-    };
-    VkPipelineMultisampleStateCreateInfo multisample_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT
-    };
-
-    VkPipelineColorBlendAttachmentState blend_attachment = {
-        .blendEnable = VK_FALSE,
-        .colorWriteMask =
-            VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-            VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT
-    };
-    VkPipelineColorBlendStateCreateInfo blend_state = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-        .attachmentCount = 1,
-        .pAttachments = &blend_attachment
-    };
-
-    VkPipelineRenderingCreateInfo rendering_info = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-        .colorAttachmentCount = 1,
-        .pColorAttachmentFormats = &window->format
-    };
-
-    VkGraphicsPipelineCreateInfo info = {
-        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-        .pNext = &rendering_info,
-        .stageCount = 2,
-        .pStages = stages,
-        .pVertexInputState = &vertex_input_state,
-        .pInputAssemblyState = &input_asm_state,
-        .pViewportState = &viewport_state,
-        .pRasterizationState = &rasterization_state,
-        .pMultisampleState = &multisample_state,
-        .pColorBlendState = &blend_state,
-        .pDynamicState = &dynamic_state,
-        .layout = layout,
-        .renderPass = VK_NULL_HANDLE,
-        .basePipelineIndex = -1
-    };
-
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    if (vkCreateGraphicsPipelines(
-        window->device, VK_NULL_HANDLE, 1, &info, NULL, &pipeline
-    ) != VK_SUCCESS) return VK_NULL_HANDLE;
-    return pipeline;
-}
-
-int setShaders(Window* window) {
-    VkDevice device = window->device;
-    VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkPipeline pipeline = VK_NULL_HANDLE;
-
-    VkShaderModule vertex_shader = createShaderModule(
-        device, window->vertex_shader, window->vertex_shader_size
-    );
-    VkShaderModule fragment_shader = createShaderModule(
-        device, window->fragment_shader, window->fragment_shader_size
-    );
-    if (vertex_shader != VK_NULL_HANDLE && fragment_shader != VK_NULL_HANDLE) {
-        VkPipelineLayoutCreateInfo layout_info = {
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO
-        };
-        if (vkCreatePipelineLayout(device, &layout_info, NULL, &layout) != VK_SUCCESS)
-            layout = VK_NULL_HANDLE;
-        else
-            pipeline = createPipeline(window, layout, vertex_shader, fragment_shader);
-    }
-
-    vkDestroyShaderModule(device, vertex_shader, NULL);
-    vkDestroyShaderModule(device, fragment_shader, NULL);
-
-    if (pipeline == VK_NULL_HANDLE) {
-        vkDestroyPipelineLayout(device, layout, NULL);
-        return FAIL;
-    }
-
-    vkDeviceWaitIdle(device);
-    vkDestroyPipeline(device, window->pipeline, NULL);
-    vkDestroyPipelineLayout(device, window->pipeline_layout, NULL);
-    window->pipeline        = pipeline;
-    window->pipeline_layout = layout;
-    return OK;
-}
-
-int start(Window* window) {
-    if (createVertexBuffers(window) == FAIL)
-        return FAIL;
-    if (setShaders(window) == FAIL)
-        return FAIL;
-}
