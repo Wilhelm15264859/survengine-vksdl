@@ -46,6 +46,7 @@ add_library(render src/render/window.c
     src/render/render.c
     src/render/renderobject.c
     src/render/shader.c
+    src/render/input.c
     # src/render/texture.c
     src/render/ssbo.c
 )

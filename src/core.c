@@ -10,7 +10,7 @@
 #include "surv/render/window.h"
 
 #include "render/render.h"
-
+#include "render/input.h"
 
 #define MAX_DELTA_TIME 0.1
 
@@ -48,9 +48,33 @@ void survSetTitle ( const char _title[64] ) {
 }
 static void pollEvents ( void ) {
     SDL_Event event;
+    union InputEvents e;
+    handler h;
+    enum InputEventType type;
     while ( SDL_PollEvent ( &event ) ) {
         switch (event.type)
         {
+        case SDL_EVENT_MOUSE_MOTION:
+            e.mm.xrel = event.motion.xrel;
+            e.mm.yrel = event.motion.yrel;
+            if ((h = getEventHandler(type = INPUT_EVENT_MOUSE_MOTION)) != NULL) h ((InputEvent) {.type = type, .event = e});
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            e.mb.action = event.type - SDL_EVENT_MOUSE_BUTTON_DOWN + SURV_ACTION_PRESS;
+            e.mb.button = event.button.button;
+            e.mb.x = event.button.x;
+            e.mb.y = event.button.y;
+            if ((h = getEventHandler(type = INPUT_EVENT_MOUSE_BUTTON)) != NULL) h ((InputEvent) {.type = type, .event = e});
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            e.k.action = event.type - SDL_EVENT_KEY_DOWN + SURV_ACTION_PRESS;
+            if (event.key.key > 0xFF) break;
+            e.k.key = event.key.key;
+            e.k.mod = event.key.mod;
+            e.k.scancode = event.key.scancode;
+            if ((h = getEventHandler(type = INPUT_EVENT_KEY)) != NULL) h ((InputEvent) {.type = type, .event = e});
+            break;
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             survStopPlay();
