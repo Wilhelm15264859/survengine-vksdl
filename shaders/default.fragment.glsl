@@ -1,7 +1,7 @@
 #version 450
 
-out vec4 a_Color;
+layout (location = 0) out vec4 outColor;
 
 void main() {
-	a_Color = vec4(1.0, 1.0, 1.0, 1.0);
+	outColor = vec4(1.0, 1.0, 1.0, 1.0);
 }

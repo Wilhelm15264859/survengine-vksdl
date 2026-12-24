@@ -1,7 +1,10 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
 
 
 project(surv LANGUAGES C VERSION 0.1.0)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+include(Shaders)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -29,6 +32,8 @@ add_subdirectory(deps/cglm)
 add_subdirectory(deps/stb)
 add_subdirectory(deps/ecs)
 add_subdirectory(src/render/external)
+
+add_shaders(default_shaders shaders/default.vertex.glsl shaders/default.fragment.glsl)
 
 add_library(surv_headers INTERFACE)
 target_include_directories(surv_headers INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
