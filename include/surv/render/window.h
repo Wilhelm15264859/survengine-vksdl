@@ -6,6 +6,13 @@
 #include <SDL3/SDL.h>
 #include <vulkan/vulkan.h>
 
+#include "surv/core.h"
+#include "surv/vma.h"
+
+#ifndef CMD_BUFFERS
+#   define CMD_BUFFERS 2
+#endif
+
 #define WINDOW_MAX ((size_t) 16)
 #define WINDOW_NULL ((WINDOW_MAX) + (1))
 
@@ -13,6 +20,8 @@
 #define DEFAULT_HEIGHT 450
 #define DEFAULT_SIZE ((Vector2) {DEFAULT_WIDTH, DEFAULT_HEIGHT})
 #define DEFAULT_RECT ((Rect2) { {0, 0}, DEFAULT_SIZE})
+
+typedef struct vertex_t Vertex;
 
 typedef struct {
     SDL_Window*  source_win;
@@ -38,13 +47,25 @@ typedef struct {
 
     VkFormat format;
 
-    uint32_t extent_width;
-    uint32_t extent_height;
-    uint32_t image_count;
-    uint32_t frame;
+    u32 extent_width;
+    u32 extent_height;
+    u32 image_count;
+    u32 frame;
 
-    uint32_t graphic_family;
-    uint32_t present_family;
+    u32 graphic_family;
+    u32 present_family;
+
+    Vertex* vertices;
+    usize   vertex_count;
+    usize   vertices_capacity;
+
+    const char* vertex_shader;
+    const char* fragment_shader;
+
+    VmaAllocator      allocator;
+    VkBuffer          vertex_buffers[CMD_BUFFERS];
+    VmaAllocation     vertex_allocations[CMD_BUFFERS];
+    VmaAllocationInfo vertex_infos[CMD_BUFFERS];
 } Window;
 
 typedef struct {
