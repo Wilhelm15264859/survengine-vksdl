@@ -4,10 +4,10 @@
 #include "surv/render/texture.h"
 #include "surv/render/window.h"
 #include "surv/render/shader.h"
-#include "surv/render/shaderprogram.h"
 #include "surv/render/renderobject.h"
 #include "cglm/struct.h"
 #include <stddef.h>
+#include "shaders.h"
 
 typedef struct {
     window_t window;
@@ -37,19 +37,8 @@ static void onInit ( Payload* payload ) {
 	data->pos = (vec3s){{ 0.0f, 0.0f, 0.0f }};
 	data->campos = (vec3s){{ 0.0f, 0.0f, 3.0f }};
 
-	shader_t vs = survReadShader ( data->window, "triangle.vertex.glsl", SHADER_TYPE_VERTEX );
-	shader_t fs = survReadShader ( data->window, "triangle.fragment.glsl", SHADER_TYPE_FRAGMENT );
-
-	data->program = survCreateProgramFrom ( data->window, 2, vs, fs );
-	data->program = survCreateProgramFrom ( data->window, 2, vs, fs );
-	if ( vs == 0 || fs == 0 || data->program == 0 ) {
-		survStopPlay ( );
-		return;
-	}
-	survDestroyShader ( data->window, vs );
-	survDestroyShader ( data->window, fs );
-	survDestroyShader ( data->window, vs );
-	survDestroyShader ( data->window, fs );
+	setShaderVertex ( payload->rootwin, triangle_vertex_glsl_spv, triangle_vertex_glsl_spv_size );
+	setShaderFragment ( payload->rootwin, triangle_fragment_glsl_spv, triangle_fragment_glsl_spv_size );
 
 	static const Vertex vertices[] = {
 		{ { -0.5f, -0.5f, 0.0f }, {0.0f, 0.0f}, { 1.0f, 0.0f, 0.0f } },

@@ -4,8 +4,12 @@ project(triangletest LANGUAGES C VERSION 1.0.0)
 
 # add_subdirectory(../../ deps/surv)
 
+add_shaders(tritest_shaders
+    triangle.fragment.glsl 
+    triangle.vertex.glsl)
+
 add_executable(triangletest "loader.c")
-target_link_libraries(triangletest PRIVATE surv)
+target_link_libraries(triangletest PRIVATE tritest_shaders surv)
 
 add_custom_command(TARGET triangletest POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
