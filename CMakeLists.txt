@@ -48,7 +48,6 @@ add_library(render src/render/window.c
     src/render/shader.c
     src/render/texture.c
     src/render/ssbo.c
-    src/render/util.c
 )
 
 target_compile_definitions(render PRIVATE ENGINE RENDER)
