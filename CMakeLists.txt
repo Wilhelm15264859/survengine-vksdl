@@ -58,7 +58,7 @@ target_link_libraries(render PUBLIC SDL3::SDL3 Vulkan::Vulkan GPUOpen::VulkanMem
 
 add_library(core src/core.c)
 target_compile_definitions(core PRIVATE ENGINE)
-target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs)
+target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs default_shaders)
 
 if (UNIX)
     target_link_libraries(core PUBLIC m)
