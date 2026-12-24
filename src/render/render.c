@@ -1,14 +1,21 @@
+/* STD */
 #include <stdbool.h>
-#include <stdlib.h>
 #include <string.h>
+#include <stdlib.h>
 
-#include "render.h"
-
+/* EXTERNAL */
 #include <vulkan/vulkan.h>
 #include <SDL3/SDL_vulkan.h>
 
+
+/* PUBLIC  */
 #include "surv/common.h"
 #include "surv/render/window.h"
+
+/* INTERNAL */
+#include "window.h"
+#include "render.h"
+
 
 #define NO_FAMILY UINT32_MAX
 
@@ -101,13 +108,15 @@ static bool isDeviceSuitable(
         findQueueFamilies(physical_device, surface, graphic, present) == OK;
 }
 
+/* INTERNAL */
+
 /*!
     `window` must be zeroed except for `source_win`
 
     \retval `OK` on success
     \retval `FAIL` on any error, everything created so far is destroyed
 */
-int initVulkan(Window* window) {
+int attachVulkan(Window* window) {
     uint32_t api_version = VK_API_VERSION_1_4;
     if (vkEnumerateInstanceVersion(&api_version) != VK_SUCCESS) goto fail;
     if (api_version < VK_API_VERSION_1_3) goto fail;
@@ -545,11 +554,11 @@ int initVulkan(Window* window) {
     return OK;
 
 fail:
-    destroyVulkan(window);
+    detachVulkan(window);
     return FAIL;
 }
 
-void destroyVulkan(Window* window) {
+void detachVulkan(Window* window) {
     VkDevice device = window->device;
     uint32_t i;
 
