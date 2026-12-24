@@ -18,9 +18,6 @@
 #include "window.h"
 #include "render.h"
 
-
-
-
 #define WINDOW_PAYLOAD_MAX 128
 
 /* WINDOW PAYLOAD */

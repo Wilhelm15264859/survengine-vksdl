@@ -8,8 +8,8 @@
 extern "C" {
 #endif
 
-int setShaderVertex(Window* window, const char* spir_v_shader);
-int setShaderFragment(Window* window, const char* spir_v_shader);
+int setShaderVertex(Window* window, const char* spir_v_shader, usize size);
+int setShaderFragment(Window* window, const char* spir_v_shader, usize size);
 
 #ifdef __cplusplus
 }

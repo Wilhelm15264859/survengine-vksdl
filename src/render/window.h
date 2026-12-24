@@ -5,6 +5,8 @@
 #include "SDL3/SDL_vulkan.h"
 #include <vulkan/vulkan.h>
 
+#include <stdbool.h>
+
 #include "surv/core.h"
 
 struct Window {
@@ -44,12 +46,19 @@ struct Window {
     usize   vertices_capacity;
 
     const char* vertex_shader;
+    usize       vertex_shader_size;
     const char* fragment_shader;
+    usize       fragment_shader_size;
 
     VmaAllocator      allocator;
     VkBuffer          vertex_buffers[CMD_BUFFERS];
     VmaAllocation     vertex_allocations[CMD_BUFFERS];
     VmaAllocationInfo vertex_infos[CMD_BUFFERS];
+    usize             vertex_buffer_capacity[CMD_BUFFERS];
+    bool              vertices_dirty[CMD_BUFFERS];
+
+    VkPipelineLayout pipeline_layout;
+    VkPipeline       pipeline;
 };
 
 #endif /* SURVWINDOW_H */

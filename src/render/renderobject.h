@@ -20,9 +20,9 @@ typedef struct color_t {
 } Color;
 
 typedef struct position_t {
-    usize x;
-    usize y;
-    usize z;
+    float x;
+    float y;
+    float z;
 } Position;
 
 typedef struct vertex_t {

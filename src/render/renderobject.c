@@ -10,11 +10,15 @@
 #include "surv/render/renderobject.h"
 
 Vertex* survAddVertices(Window* window, usize count) {
-    while (window->vertex_count + count >= window->vertices_capacity)
-        reallocRender(window);
+    while (window->vertex_count + count > window->vertices_capacity) {
+        if (reallocRender(window) != OK) return NULL;
+    }
 
     usize end = window->vertex_count;
     window->vertex_count += count;
+    for (usize i = 0; i < CMD_BUFFERS; i++)
+        window->vertices_dirty[i] = true;
+
     return &window->vertices[end];
 }
 
@@ -29,15 +33,16 @@ int initRender(Window* window) {
     return OK;
 }
 int reallocRender(Window* window) {
-    window->vertices_capacity += VERTICES_SIZE * sizeof(Vertex);
+    usize capacity = window->vertices_capacity + VERTICES_SIZE;
     Vertex* new_vertices = realloc(
         window->vertices,
-        window->vertices_capacity
+        capacity * sizeof(Vertex)
     );
     if (!new_vertices)
         return FAIL;
 
     window->vertices = new_vertices;
+    window->vertices_capacity = capacity;
 
     return OK;
 }
