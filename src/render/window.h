@@ -59,6 +59,10 @@ struct Window {
 
     VkPipelineLayout pipeline_layout;
     VkPipeline       pipeline;
+
+    VkBuffer* storage_buffers;
+    usize storage_buffers_count;
+    usize storage_buffers_capacity;
 };
 
 #endif /* SURVWINDOW_H */

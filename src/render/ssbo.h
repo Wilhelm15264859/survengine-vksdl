@@ -9,7 +9,11 @@
 extern "C" {
 #endif
 
-unsigned int getSSBOReal ( ssbo_t ssbo );
+typedef struct StorageAllocation StorageAllocation;
+
+int surveGMalloc(Window* window, usize size, StorageAllocation** pstorage);
+void surveGFree(StorageAllocation* storage);
+void surveGMemCpy(StorageAllocation* storage, void* src, usize size);
 
 #ifdef __cplusplus
 }
