@@ -1,8 +1,8 @@
 #ifndef SURV_SHADER_H
 #define SURV_SHADER_H
 
-#include "surv/render/common.h"
-typedef unsigned int shader_t;
+#include "surv/common.h"
+
 enum ShaderType {
     SHADER_TYPE_VERTEX,
     SHADER_TYPE_FRAGMENT,
@@ -15,8 +15,8 @@ enum ShaderType {
 extern "C" {
 #endif
 
-shader_t survReadShader ( window_t, const char*, enum ShaderType type );
-void survDestroyShader ( window_t, shader_t );
+int setShaderVertex(Window* window, const char* spir_v_shader, usize size);
+int setShaderFragment(Window* window, const char* spir_v_shader, usize size);
 
 #ifdef __cplusplus
 }

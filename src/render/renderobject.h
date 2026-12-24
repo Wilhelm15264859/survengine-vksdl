@@ -12,28 +12,24 @@
 extern "C" {
 #endif
 
-typedef struct color_t {
+struct Color {
     u8 r;
     u8 g;
     u8 b;
     u8 a;
-} Color;
+};
 
-typedef struct position_t {
+struct Position {
     float x;
     float y;
     float z;
-} Position;
+};
 
-typedef struct vertex_t {
+struct Vertex {
     Position position;
     Color color;
-} Vertex;
+};
 
-Vertex* survAddVertices(Window* window, usize count);
-int initRender(Window* window);
-int reallocRender(Window* window);
-unsigned int survGetVertexCount(Window* window);
 #ifdef __cplusplus
 }
 #endif
