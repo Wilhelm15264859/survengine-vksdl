@@ -997,10 +997,35 @@ broken:
     return FAIL;
 }
 
+int createVertexBuffers(Window* window) {
+    VkBufferCreateInfo buffer_info = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = VERTICES_SIZE * sizeof(Vertex),
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE
+    };
+    VmaAllocationCreateInfo alloc_info = {
+        .usage = VMA_MEMORY_USAGE_AUTO,
+        .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+                 VMA_ALLOCATION_CREATE_MAPPED_BIT
+    };
+
+    for (u32 i = 0; i < CMD_BUFFERS; i++) {
+        if (vmaCreateBuffer(
+            window->allocator, &buffer_info, &alloc_info,
+            &window->vertex_buffers[i],
+            &window->vertex_allocations[i],
+            &window->vertex_infos[i]
+        ) != VK_SUCCESS) return FAIL;
+    }
+    return OK;
+}
+
 int setShaders(Window* window) {
     
 }
 
 int start(Window* window) {
+    createVertexBuffers(window);
     setShaders(window);
 }
