@@ -1271,3 +1271,14 @@ int setShaders(Window* window) {
     window->pipeline_layout = layout;
     return OK;
 }
+
+int start(Window* window) {
+    if (createVertexBuffers(window) == FAIL)
+        return FAIL;
+    if (setShaders(window) == FAIL)
+        return FAIL;
+
+    while (true)
+        if (draw(window) == FAIL)
+            return FAIL;
+}

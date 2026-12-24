@@ -19,7 +19,6 @@ int attachVulkan ( Window* window );
 void detachVulkan ( Window* window );
 
 int start ( Window* window );
-int draw ( Window* window );
 
 #ifdef __cplusplus
 }
