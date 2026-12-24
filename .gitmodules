@@ -10,3 +10,7 @@
 	path = deps/ecs
 	url = https://github.com/stalker57241/freeecs
 	branch = v0.1.0
+[submodule "deps/vma"]
+	path = deps/vma
+	url = https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator
+	branch = v3.5.0
