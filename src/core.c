@@ -1,3 +1,4 @@
+#include <SDL3/SDL_init.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -163,5 +164,6 @@ int main ( int argc, const char* argv[] ) {
     getRenderEngine()->defaultMaterial = NULL;
     postterminate();
     survDestroyWindow( state.payload.rootwin );
+    SDL_Quit();
     return state.status;
 }
