@@ -2,8 +2,6 @@
 #define SURV_RENDER_SSBO_H
 
 
-#include "surv/render/renderobject.h"
-
 /* Types */
 typedef struct StorageAllocation StorageAllocation;
 
@@ -12,8 +10,6 @@ typedef struct StorageAllocation StorageAllocation;
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef struct StorageAllocation StorageAllocation;
 
 int survGMalloc(Window* window, usize size, StorageAllocation** pstorage);
 void survGFree(StorageAllocation* storage);

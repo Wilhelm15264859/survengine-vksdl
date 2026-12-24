@@ -36,7 +36,7 @@
 */
 int survSpawnWindow(Window** pwindow, const char* name, unsigned int width, unsigned int height, unsigned int x, unsigned int y) {
     if (pwindow == NULL) return FAIL;
-    Window* window = calloc(0, sizeof(struct Window));
+    Window* window = calloc(1, sizeof(struct Window));
     if (window == NULL) return FAIL;
 
     window->source_win = SDL_CreateWindow(

@@ -1,15 +1,14 @@
 /* STD */
 #include <stdlib.h>
 
-/* Local */
-#include "ssbo.h"
-#include "render.h"
 
 #include "surv/common.h"
 #include "surv/render/window.h"
-#include "surv/render/renderobject.h"
 #include "surv/render/ssbo.h"
 
+/* Local */
+#include "ssbo.h"
+#include "render.h"
 
 int survGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
     if (!pstorage)

@@ -3,7 +3,6 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stddef.h>
-
 /* EXTERNAL */
 
 #include <vulkan/vulkan.h>
@@ -14,7 +13,7 @@
 #include "surv/core.h"
 #include "surv/common.h"
 #include "surv/render/window.h"
-
+#include "surv/render/renderobject.h"
 /* INTERNAL */
 #include "window.h"
 #include "render.h"
@@ -1277,8 +1276,4 @@ int start(Window* window) {
         return FAIL;
     if (setShaders(window) == FAIL)
         return FAIL;
-
-    while (true)
-        if (draw(window) == FAIL)
-            return FAIL;
 }

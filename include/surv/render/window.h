@@ -1,12 +1,9 @@
 #ifndef SURV_RENDER_WINDOW_H
 #define SURV_RENDER_WINDOW_H
 
-#include "surv/render/input.h"
-
 #include <SDL3/SDL.h>
 #include <vulkan/vulkan.h>
 
-#include "surv/core.h"
 #include "surv/render/vma.h"
 
 #ifndef CMD_BUFFERS
@@ -21,7 +18,7 @@
 #define DEFAULT_SIZE ((Vector2) {DEFAULT_WIDTH, DEFAULT_HEIGHT})
 #define DEFAULT_RECT ((Rect2) { {0, 0}, DEFAULT_SIZE})
 
-typedef struct vertex_t Vertex;
+typedef struct Vertex Vertex;
 
 typedef struct Window Window;
 
