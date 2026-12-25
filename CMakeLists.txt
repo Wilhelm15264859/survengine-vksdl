@@ -46,10 +46,9 @@ endif()
 add_library(render src/render/window.c
     src/render/render.c
     src/render/material.c
-    # src/render/input.c
-    # src/render/texture.c
+    src/render/texture.c
     src/render/ssbo.c
-    src/render/vertexbuffer.c
+    src/render/buffer.c
 )
 
 target_compile_definitions(render PRIVATE ENGINE RENDER)
@@ -62,6 +61,7 @@ add_library(core
 target_compile_definitions(core PRIVATE ENGINE)
 target_link_libraries(core PUBLIC default_shaders)
 target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs)
+target_link_libraries(core PRIVATE stb::image)
 if (UNIX)
     target_link_libraries(core PUBLIC m)
 endif()

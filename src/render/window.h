@@ -31,9 +31,9 @@ struct Window {
 
     VkCommandBuffer*    cmd_buffers;
 
-    VkPipelineLayout pipeline_layout;
-    VkPipeline       pipeline;
-
+    SurvMaterial* current_material;
+    SurvMaterial* default_material;
+    
     VkBuffer* storage_buffers;
     usize storage_buffers_count;
     usize storage_buffers_capacity;

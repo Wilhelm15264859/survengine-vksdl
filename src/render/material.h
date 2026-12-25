@@ -7,11 +7,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-struct SurvRenderMaterial {
-    VkShaderModule*             shaders;
-    const char**                shader_entry_points;
-    enum SurvShaderStageBits*   shader_stages;
-    usize                       shader_count;
+struct SurvMaterial {
+    VkPipeline              pipeline;
+    VkPipelineLayout        pipeline_layout;
+    VkDescriptorSet         set;
+    VkDescriptorSetLayout   set_layout;
 };
 
 #ifdef __cplusplus

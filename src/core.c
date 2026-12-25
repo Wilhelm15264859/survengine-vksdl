@@ -3,6 +3,7 @@
 #include <string.h>
 
 
+#include "stb/image.h"
 #include <SDL3/SDL.h>
 
 #include "surv/core.h"
@@ -12,6 +13,7 @@
 
 #include "render/render.h"
 #include "render/material.h"
+#include "render/window.h"
 #include "input.h"
 #include "default_shaders.h"
 
@@ -119,6 +121,11 @@ int main ( int argc, const char* argv[] ) {
         return -1;
     }
     state.status = preinit ( );
+    if (initVulkan ( ) == FAIL) {
+        fprintf( stderr, "Failed to init Vulkan\n");
+        return FAIL;
+    }
+    stbi_set_flip_vertically_on_load(true);
     if ( survSpawnWindow ( &state.payload.rootwin, state.title, DEFAULT_WIDTH, DEFAULT_HEIGHT, 0, 0 ) != OK ) {
 		return FAIL;
 	}
@@ -126,7 +133,8 @@ int main ( int argc, const char* argv[] ) {
         state.playing = 0;
     }
 
-	survMakeMaterial(&getRenderEngine()->defaultMaterial, 2,
+
+	survSetupMaterialShader(state.payload.rootwin, state.payload.rootwin->default_material, 2,
 		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT, "main", (File) {default_vertex, default_vertex_size}},
 		(Shader) { SURV_SHADER_STAGE_FRAGMENT_BIT, "main", (File) {default_fragment, default_fragment_size}}
 	);
@@ -152,7 +160,7 @@ int main ( int argc, const char* argv[] ) {
         if ( state.supdate ) state.supdate ( &state.payload );
         
         // survWindowClear( state.payload.rootwin );
-	    survSetCurrentMaterial(state.payload.rootwin, getRenderEngine()->defaultMaterial);
+	    survSetCurrentMaterial(state.payload.rootwin, state.payload.rootwin->default_material);
         if ( state.srender ) state.srender ( &state.payload );
         
         pollEvents ( );
@@ -160,10 +168,11 @@ int main ( int argc, const char* argv[] ) {
     
     vkDeviceWaitIdle(getRenderEngine()->device);
     if ( state.sterm ) state.sterm ( &state.payload );
-    survDestroyMaterial(getRenderEngine()->defaultMaterial);
-    getRenderEngine()->defaultMaterial = NULL;
-    postterminate();
+    survDestroyMaterial(state.payload.rootwin->default_material);
+    state.payload.rootwin->default_material = NULL;
+    postterminate ( );
     survDestroyWindow( state.payload.rootwin );
+    destroyVulkan ( );
     SDL_Quit();
     return state.status;
 }
