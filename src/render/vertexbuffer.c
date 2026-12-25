@@ -12,32 +12,46 @@
 
 static const VkBufferCreateInfo BUFFER_CREATE_INFO = {
     .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+    .usage = 0,
 };
-static const VmaAllocationCreateInfo alloc_info = {
+static const VmaAllocationCreateInfo ALLOCATION_CREATE_INFO = {
     .usage = VMA_MEMORY_USAGE_AUTO,
-    .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-             VMA_ALLOCATION_CREATE_MAPPED_BIT,
-};
-enum SurvVBUsage {
-    SURV_BUFFER_USAGE_WRITE = 1 << 0,
-    SURV_BUFFER_USAGE_READ = 1 << 1,
+    .flags = 0,
 };
 
-static VmaAllocationCreateFlagBits vbUsageGetFlags(enum SurvVBUsage usage) {
+static VmaAllocationCreateFlagBits vbUsageGetFlags(enum SurvBufferUsage usage) {
     VmaAllocationCreateFlagBits bits = 0;
-    if (usage & SURV_BUFFER_USAGE_WRITE) bits |= VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
-    if (usage & SURV_BUFFER_USAGE_READ) bits |= VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
+    if (usage & SURV_BUFFER_USAGE_READ)         bits |= VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
+    else if (usage & SURV_BUFFER_USAGE_WRITE)   bits |= VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT;
     return bits;
 }
 
-int survVBCreate(SurvVertexBuffer** out, usize size) {
-    if (out == NULL || size == 0) return FAIL;
+static  VkBufferUsageFlags getBufferRole( enum SurvBufferUsage usage ) {
+    VkBufferUsageFlags bits = 0;
+    if (usage & SURV_BUFFER_USAGE_VERTEX)       bits |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    if (usage & SURV_BUFFER_USAGE_UNIFORM)      bits |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+    if (usage & SURV_BUFFER_USAGE_STORAGE)      bits |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    if (usage & SURV_BUFFER_USAGE_INDEX)        bits |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+    if (usage & SURV_BUFFER_USAGE_INDIRECT)     bits |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
+    if (usage & SURV_BUFFER_USAGE_TRANSFER_SRC) bits |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    if (usage & SURV_BUFFER_USAGE_TRANSFER_DST) bits |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    return bits;
+}
+
+int survBufferCreate(SurvVertexBuffer** out, usize size, enum SurvBufferUsage usage) {
+    if (out == NULL || size == 0 || usage == 0) return FAIL;
     VkBufferCreateInfo bci = BUFFER_CREATE_INFO;
     bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    bci.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    bci.usage |= getBufferRole ( usage );
     bci.size = size;
 
+    VmaAllocationCreateInfo alloc_info = ALLOCATION_CREATE_INFO;
+    alloc_info.flags |= vbUsageGetFlags ( usage );
+    if (usage & (SURV_BUFFER_USAGE_READ | SURV_BUFFER_USAGE_WRITE))
+        alloc_info.flags |= VMA_ALLOCATION_CREATE_MAPPED_BIT;
+
     SurvVertexBuffer* buffer = calloc(1, sizeof(SurvVertexBuffer));
+    if (!buffer) return FAIL;
 
     if (vmaCreateBuffer(
         getRenderEngine()->allocator,
@@ -55,7 +69,7 @@ int survVBCreate(SurvVertexBuffer** out, usize size) {
     return OK;
 }
 
-int survVBDestroy(SurvVertexBuffer** pbuffer) {
+int survBufferDestroy(SurvVertexBuffer** pbuffer) {
     if (pbuffer == NULL || *pbuffer == NULL) return FAIL;
     SurvVertexBuffer* buffer = *pbuffer;
     vmaDestroyBuffer(getRenderEngine()->allocator, buffer->buffer, buffer->allocation);
@@ -64,9 +78,11 @@ int survVBDestroy(SurvVertexBuffer** pbuffer) {
     return OK;
 }
 
-int survVBWrite(SurvVertexBuffer* buffer, const void* data, usize offset, usize size) {
+int survBufferWrite(SurvVertexBuffer* buffer, const void* data, usize offset, usize size) {
     if (buffer == NULL || data == NULL || size == 0) return FAIL; 
     if (offset + size > buffer->capacity) return FAIL;
+    if (buffer->info.pMappedData == NULL) return FAIL;
+    
     u8* dst = (u8*) buffer->info.pMappedData + offset;
     memcpy(dst, data, size);
 
@@ -78,9 +94,10 @@ int survVBWrite(SurvVertexBuffer* buffer, const void* data, usize offset, usize 
     ) != VK_SUCCESS) return FAIL;
     return OK;
 }
-int survVBRead(SurvVertexBuffer* buffer, void* data, usize offset, usize size) {
+int survBufferRead(SurvVertexBuffer* buffer, void* data, usize offset, usize size) {
     if (buffer == NULL || data == NULL || size == 0) return FAIL; 
     if (offset + size > buffer->capacity) return FAIL;
+    if (buffer->info.pMappedData == NULL) return FAIL;
 
 
     if (vmaInvalidateAllocation(

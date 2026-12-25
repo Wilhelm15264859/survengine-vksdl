@@ -1,12 +1,11 @@
-#ifndef SURV_SHADER_H
-#define SURV_SHADER_H
+#ifndef SURV_MATERIAL_H
+#define SURV_MATERIAL_H
 
 #include "surv/common.h"
 #include "surv/file.h"
-#include "surv/render/material.h"
 #include "surv/render/window.h"
-
-typedef struct SurvRenderMaterial SurvRenderMaterial;
+#include "surv/render/vertexbuffer.h"
+typedef struct SurvMaterial SurvMaterial;
 
 typedef struct {
     enum SurvShaderStageBits {
@@ -18,8 +17,17 @@ typedef struct {
         SURV_SHADER_STAGE_COMPUTE_BIT                   = 1 << 5,
     } stage;
     const char* entryPoint;
-    const File file;
+    File file;
 } Shader;
+
+typedef struct {
+    u32 binding;
+    enum SurvDescriptorType {
+        SURV_DESCRIPTOR_UNIFORM_BUFFER,
+        SURV_DESCRIPTOR_SAMPLER,
+    } type;
+    enum SurvShaderStageBits stage;
+} SurvMaterialBinding;
 
 #define SHADER_MAX 1024
 
@@ -28,12 +36,25 @@ extern "C" {
 #endif
 
 // ... = struct Shader s1, struct Shader s2 ... struct Shader s(count-1)
-int survMakeMaterial(SurvRenderMaterial** material, usize count, ...);
-int survSetCurrentMaterial(Window* window, SurvRenderMaterial* material);
-void survDestroyMaterial(SurvRenderMaterial* material);
+SurvMaterial* survCreateMaterial( void );
 
+int survSetupMaterialShader(Window* window, SurvMaterial* material, usize count, ...);
+int survSetupMaterialShaderv(Window* window, SurvMaterial* material, usize count, Shader* shaders);
+
+int survSetupMaterialBinding(Window* window, SurvMaterial* material, usize count, ...);
+int survSetupMaterialBindingv(Window* window, SurvMaterial* material, usize count, SurvMaterialBinding* bindings);
+
+int survSetCurrentMaterial(Window* window, SurvMaterial* material);
+void survDestroyMaterial(SurvMaterial* material);
+int survMaterialSetUniform(
+    SurvMaterial* material,
+    u32 binding,
+    SurvVertexBuffer* buffer,
+    usize offset,
+    usize range
+);
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* SURV_SHADER_H */
+#endif /* SURV_MATERIAL_H */

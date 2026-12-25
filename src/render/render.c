@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include <stdio.h>
 /* EXTERNAL */
 
 #include <vulkan/vulkan.h>
@@ -23,6 +24,8 @@
 #include "material.h"
 #include "vertexbuffer.h"
 
+#define DESCRIPTOR_POOL_MAX_SETS 128
+
 static RenderEngine renderEngine;
 
 #define NO_FAMILY UINT32_MAX
@@ -40,7 +43,10 @@ int initVMA() {
 
     return OK;
 }
-
+void destroyVMA() {
+    vmaDestroyAllocator(renderEngine.allocator);
+    renderEngine.allocator = VK_NULL_HANDLE;
+}
 int allocaImages(Window* window) {
     u32 images_count = 0;
     if (vkGetSwapchainImagesKHR(
@@ -321,28 +327,23 @@ VkSwapchainKHR createSwapchainKHR(
 
 static int findQueueFamilies(
     VkPhysicalDevice physical_device,
-    VkSurfaceKHR surface,
     uint32_t* out_graphic,
     uint32_t* out_present
 ) {
     uint32_t count = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(physical_device, &count, NULL);
-    if (count == 0) return FAIL;
+    if (count == 0) {fprintf(stderr, "No devices\n"); return FAIL;}
 
     VkQueueFamilyProperties* properties = malloc(count * sizeof(VkQueueFamilyProperties));
-    if (properties == NULL) return FAIL;
+    if (properties == NULL) {fprintf(stderr, "No properties\n"); return FAIL;}
     vkGetPhysicalDeviceQueueFamilyProperties(physical_device, &count, properties);
 
     uint32_t graphic = NO_FAMILY;
     uint32_t present = NO_FAMILY;
     uint32_t i = 0;
     while (i < count) {
-        VkBool32 can_present = VK_FALSE;
-        if (vkGetPhysicalDeviceSurfaceSupportKHR(
-            physical_device, i, surface, &can_present
-        ) != VK_SUCCESS) {
-            can_present = VK_FALSE;
-        }
+        bool can_present = SDL_Vulkan_GetPresentationSupport(getRenderEngine()->instance, physical_device, i);
+        if (!can_present) fprintf(stderr, "SDL error: %s\n",SDL_GetError());
         bool can_draw = (properties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
         if (can_draw && can_present) {
             graphic = i;
@@ -355,7 +356,7 @@ static int findQueueFamilies(
     }
     free(properties);
 
-    if (graphic == NO_FAMILY || present == NO_FAMILY) return FAIL;
+    if (graphic == NO_FAMILY || present == NO_FAMILY) {fprintf(stderr, "Not found\n"); return FAIL;}
     *out_graphic = graphic;
     *out_present = present;
     return OK;
@@ -386,7 +387,6 @@ static bool hasSwapchainExtension(VkPhysicalDevice physical_device) {
 
 static bool isDeviceSuitable(
     VkPhysicalDevice physical_device,
-    VkSurfaceKHR surface,
     uint32_t* graphic,
     uint32_t* present
 ) {
@@ -405,18 +405,15 @@ static bool isDeviceSuitable(
     if (!features13.dynamicRendering || !features13.synchronization2) return false;
 
     return hasSwapchainExtension(physical_device) &&
-        findQueueFamilies(physical_device, surface, graphic, present) == OK;
+        findQueueFamilies(physical_device, graphic, present) == OK;
 }
 
 /* INTERNAL */
+const char* LAYERS[] = { "VK_LAYER_KHRONOS_validation" };
+const u32 LAYER_COUNT = sizeof(LAYERS) / sizeof(const char*);
 
-int attachVulkan(Window* window) {
-    uint32_t api_version = VK_API_VERSION_1_4;
-    if (vkEnumerateInstanceVersion(&api_version) != VK_SUCCESS) goto fail;
-    if (api_version < VK_API_VERSION_1_3) goto fail;
-    api_version = MIN(api_version, VK_API_VERSION_1_4);
-
-    VkApplicationInfo info = {
+static const VkApplicationInfo makeAppInfo(u32 api_version) {
+    return (VkApplicationInfo) {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pNext = NULL,
         .pApplicationName = survGetApplicationName(),
@@ -425,44 +422,53 @@ int attachVulkan(Window* window) {
         .engineVersion = VK_MAKE_VERSION(0, 1, 0),
         .apiVersion = api_version
     };
-    const char* layers[] = { "VK_LAYER_KHRONOS_validation" };
-
-    VkInstanceCreateInfo instance_info = {
+}
+static const VkInstanceCreateInfo makeInstanceInfo(const VkApplicationInfo* info, const char** layers, u32 count) {
+    return (VkInstanceCreateInfo) {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pNext = NULL,
         .flags = 0,
-        .enabledLayerCount = 1,
+        .enabledLayerCount = count,
         .ppEnabledLayerNames = layers,
-        .pApplicationInfo = &info
+        .pApplicationInfo = info
     };
+}
+int initVulkan ( void ) {
+    u32 api_version = VK_API_VERSION_1_4;
+    u32 rc = OK;
+    if (vkEnumerateInstanceVersion(&api_version) != VK_SUCCESS) { fprintf(stderr, "Vulkan failed to enum version\n"); rc = FAIL; goto fail; }
+    if (api_version < VK_API_VERSION_1_3) { fprintf(stderr, "Vulkan API not supported\n"); rc = FAIL; goto fail; }
+    api_version = MIN(api_version, VK_API_VERSION_1_4);
 
-    instance_info.ppEnabledExtensionNames = SDL_Vulkan_GetInstanceExtensions(
-        &instance_info.enabledExtensionCount
-    );
+    if (SDL_Vulkan_LoadLibrary(NULL) == false) {
+        return FAIL;
+    }
 
-    if (instance_info.ppEnabledExtensionNames == NULL) goto fail;
+    const VkApplicationInfo appinfo = makeAppInfo(api_version);
+    VkInstanceCreateInfo instance_info = makeInstanceInfo(&appinfo, LAYERS, LAYER_COUNT);
+
+    instance_info.ppEnabledExtensionNames = SDL_Vulkan_GetInstanceExtensions(&instance_info.enabledExtensionCount);
+    if (instance_info.ppEnabledExtensionNames == NULL) {fprintf(stderr, "No enabled extensions\n"); rc = FAIL; goto fail; }
 
     VkInstance instance = VK_NULL_HANDLE;
-    if (vkCreateInstance(&instance_info, NULL, &instance) != VK_SUCCESS) goto fail;
+    if (vkCreateInstance(&instance_info, NULL, &instance) != VK_SUCCESS) { fprintf(stderr, "Failed to create instance\n"); rc = FAIL; goto fail; }
     renderEngine.instance = instance;
-
-    VkSurfaceKHR surface = VK_NULL_HANDLE;
-    if (!SDL_Vulkan_CreateSurface(window->source_win, instance, NULL, &surface)) goto fail;
-    window->surface = surface;
 
     uint32_t physical_devices_count = 0;
     if (vkEnumeratePhysicalDevices(
-        instance, &physical_devices_count, NULL
-    ) != VK_SUCCESS || physical_devices_count == 0) goto fail;
+        renderEngine.instance, &physical_devices_count, NULL
+    ) != VK_SUCCESS || physical_devices_count == 0) { fprintf(stderr, "No devices\n"); rc = FAIL; goto fail; }
 
     VkPhysicalDevice* physical_devices = malloc(
         physical_devices_count * sizeof(VkPhysicalDevice)
     );
-    if (physical_devices == NULL) goto fail;
+    if (physical_devices == NULL) { rc = FAIL; goto fail; }
     if (vkEnumeratePhysicalDevices(
-        instance, &physical_devices_count, physical_devices
+        renderEngine.instance, &physical_devices_count, physical_devices
     ) != VK_SUCCESS) {
         free(physical_devices);
+        fprintf(stderr, "Failed to enumerate devices \n");
+        rc = FAIL;
         goto fail;
     }
 
@@ -473,7 +479,7 @@ int attachVulkan(Window* window) {
     while (i < physical_devices_count) {
         uint32_t device_graphic, device_present;
         if (isDeviceSuitable(
-            physical_devices[i], surface, &device_graphic, &device_present
+            physical_devices[i], &device_graphic, &device_present
         )) {
             VkPhysicalDeviceProperties properties;
             vkGetPhysicalDeviceProperties(physical_devices[i], &properties);
@@ -489,8 +495,7 @@ int attachVulkan(Window* window) {
         i++;
     }
     free(physical_devices);
-    if (using_physical_device == VK_NULL_HANDLE) goto fail;
-
+    if (using_physical_device == VK_NULL_HANDLE) { fprintf(stderr, "Failed to find compatible device\n"); rc = FAIL; goto fail; }
     VkPhysicalDeviceVulkan13Features supported13 = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
     };
@@ -567,7 +572,7 @@ int attachVulkan(Window* window) {
     VkDevice device = VK_NULL_HANDLE;
     if (vkCreateDevice(
         using_physical_device, &device_info, NULL, &device
-    ) != VK_SUCCESS) goto fail;
+    ) != VK_SUCCESS) { rc = FAIL; goto fail; }
     renderEngine.device = device;
 
     VkQueue graphic_queue = VK_NULL_HANDLE;
@@ -575,21 +580,83 @@ int attachVulkan(Window* window) {
     VkQueue present_queue = VK_NULL_HANDLE;
     vkGetDeviceQueue(device, present, 0, &present_queue);
 
+    renderEngine.physical_device = using_physical_device;
+    renderEngine.graphic_family  = graphic;
+    renderEngine.present_family  = present;
+    renderEngine.graphic_queue   = graphic_queue;
+    renderEngine.present_queue   = present_queue;
+
+    VkCommandPoolCreateInfo cmd_pool_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+        .pNext = NULL,
+        .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+        .queueFamilyIndex = getRenderEngine()->graphic_family
+    };
+
+    VkCommandPool cmd_pool = VK_NULL_HANDLE;
+    if (vkCreateCommandPool(
+        device, &cmd_pool_info, NULL, &cmd_pool
+    ) != VK_SUCCESS) { rc = FAIL; goto fail; }
+    renderEngine.cmd_pool = cmd_pool;
+
+    if (initVMA() != OK) { fprintf(stderr, "Failed to init VMA\n"); rc = FAIL; goto fail; }
+
+    VkDescriptorPoolSize poolSizes[] = {
+        { .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = DESCRIPTOR_POOL_MAX_SETS },
+        { .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = DESCRIPTOR_POOL_MAX_SETS }
+    };
+
+    VkDescriptorPoolCreateInfo descriptor_pool_info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .pNext = NULL,
+        .poolSizeCount = sizeof(poolSizes) / sizeof(VkDescriptorPoolSize),
+        .pPoolSizes = poolSizes,
+        .maxSets = DESCRIPTOR_POOL_MAX_SETS,
+        .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
+    };
+
+    VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
+    if (vkCreateDescriptorPool(
+        device, &descriptor_pool_info, NULL, &descriptor_pool
+    ) != VK_SUCCESS) { fprintf(stderr, "Failed to create descriptor pool\n"); rc = FAIL; goto fail; }
+
+    renderEngine.descriptor_pool = descriptor_pool;
+
+fail:
+    if (rc == FAIL) {
+        destroyVulkan();
+    }
+    return rc;
+}
+
+int attachVulkan(Window* window) {
+    uint32_t api_version = VK_API_VERSION_1_4;
+    if (vkEnumerateInstanceVersion(&api_version) != VK_SUCCESS) goto fail;
+    if (api_version < VK_API_VERSION_1_3) goto fail;
+    api_version = MIN(api_version, VK_API_VERSION_1_4);
+
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    if (!SDL_Vulkan_CreateSurface(window->source_win, renderEngine.instance, NULL, &surface)) goto fail;
+    window->surface = surface;
+
+
+
+
+
     int window_width, window_height;
     if (!SDL_GetWindowSizeInPixels(
         window->source_win, &window_width, &window_height
     )) goto fail;
 
     window->swapchain = createSwapchainKHR(
-        using_physical_device,
-        device,
+        getRenderEngine()->physical_device,
+        getRenderEngine()->device,
         surface,
         window_width,
         window_height,
-        graphic,
-        present,
+        getRenderEngine()->graphic_family,
+        getRenderEngine()->present_family,
         VK_NULL_HANDLE,
-
         &window->format,
         &window->extent_width,
         &window->extent_height,
@@ -597,23 +664,11 @@ int attachVulkan(Window* window) {
     );
     if (window->swapchain == VK_NULL_HANDLE) goto fail;
 
-    VkCommandPoolCreateInfo cmd_pool_info = {
-        .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-        .pNext = NULL,
-        .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
-        .queueFamilyIndex = graphic
-    };
-
-    VkCommandPool pool = VK_NULL_HANDLE;
-    if (vkCreateCommandPool(
-        device, &cmd_pool_info, NULL, &pool
-    ) != VK_SUCCESS) goto fail;
-    renderEngine.cmd_pool = pool;
 
     VkCommandBufferAllocateInfo cmd_buffers_alloca_info = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
         .pNext = NULL,
-        .commandPool = pool,
+        .commandPool = getRenderEngine()->cmd_pool,
         .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
         .commandBufferCount = (uint32_t)CMD_BUFFERS
     };
@@ -621,22 +676,17 @@ int attachVulkan(Window* window) {
     window->cmd_buffers = calloc(CMD_BUFFERS, sizeof(VkCommandBuffer));
     if (window->cmd_buffers == NULL) goto fail;
     if (vkAllocateCommandBuffers(
-        device, &cmd_buffers_alloca_info, window->cmd_buffers
+        getRenderEngine()->device, &cmd_buffers_alloca_info, window->cmd_buffers
     ) != VK_SUCCESS) goto fail;
 
-    renderEngine.physical_device = using_physical_device;
-    renderEngine.graphic_family  = graphic;
-    renderEngine.present_family  = present;
-    renderEngine.graphic_queue   = graphic_queue;
-    renderEngine.present_queue   = present_queue;
-    window->frame           = 0;
+    window->frame = 0;
 
     if (allocaImages(window)    != OK) goto fail;
     if (setImageViews(window)   != OK) goto fail;
     if (setImageReady(window)   != OK) goto fail;
     if (setRenderDone(window)   != OK) goto fail;
     if (setInFlight(window)     != OK) goto fail;
-    if (initVMA()               != OK) goto fail;
+
     return OK;
 
 fail:
@@ -680,33 +730,25 @@ void detachVulkan(Window* window) {
     if (device != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(device);
 
-        clearSwapchain(window);
         clearSync(window);
-        vkDestroyPipeline(device, window->pipeline, NULL);
-        vkDestroyPipelineLayout(device, window->pipeline_layout, NULL);
-
-        if (renderEngine.allocator != VK_NULL_HANDLE) {
-            vmaDestroyAllocator(renderEngine.allocator);
+        clearSwapchain(window);
+        if (window->swapchain != VK_NULL_HANDLE) {
+            vkDestroySwapchainKHR(device, window->swapchain, NULL);
+            window->swapchain = VK_NULL_HANDLE;
         }
-
-        vkDestroyCommandPool(device, renderEngine.cmd_pool, NULL);
-        vkDestroySwapchainKHR(device, window->swapchain, NULL);
-        vkDestroyDevice(device, NULL);
+        
+        if (window->cmd_buffers && renderEngine.cmd_pool != VK_NULL_HANDLE) {
+            vkFreeCommandBuffers(device, renderEngine.cmd_pool, CMD_BUFFERS, window->cmd_buffers);
+        }
     }
 
     free(window->cmd_buffers);
+    window->cmd_buffers = NULL;
 
-    if (renderEngine.instance != VK_NULL_HANDLE) {
-        if (window->surface != VK_NULL_HANDLE)
-            SDL_Vulkan_DestroySurface(renderEngine.instance, window->surface, NULL);
-        vkDestroyInstance(renderEngine.instance, NULL);
+    if (renderEngine.instance != VK_NULL_HANDLE && window->surface != VK_NULL_HANDLE) {
+        SDL_Vulkan_DestroySurface(renderEngine.instance, window->surface, NULL);
+        window->surface = VK_NULL_HANDLE;
     }
-
-    SDL_Window* source_win = window->source_win;
-    memset(window, 0, sizeof *window);
-    window->source_win = source_win;
-
-    memset(&renderEngine, 0, sizeof(renderEngine));
 }
 
 void cmdPipelineBarrier2(
@@ -883,14 +925,14 @@ int recreate(Window* window) {
 }
 
 static void drawVertices(Window* window, SurvVertexBuffer* vb, u32 vertex_count) {
-    if (window->pipeline == VK_NULL_HANDLE || vertex_count == 0) return;
+    if (window->current_material == VK_NULL_HANDLE || vertex_count == 0) return;
 
     VkCommandBuffer cmd = window->cmd_buffers[window->frame];
     VkViewport viewport = {
         .x = 0.0f,
-        .y = 0.0f,
+        .y = (float)window->extent_height,
         .width = (float)window->extent_width,
-        .height = (float)window->extent_height,
+        .height = -(float)window->extent_height,
         .minDepth = 0.0f,
         .maxDepth = 1.0f
     };
@@ -900,7 +942,15 @@ static void drawVertices(Window* window, SurvVertexBuffer* vb, u32 vertex_count)
     };
     VkDeviceSize offset = 0;
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, window->pipeline);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, window->current_material->pipeline);
+    if (window->current_material->set != VK_NULL_HANDLE) vkCmdBindDescriptorSets(
+        cmd,
+        VK_PIPELINE_BIND_POINT_GRAPHICS,
+        window->current_material->pipeline_layout,
+        0,
+        1, &window->current_material->set,
+        0, NULL
+    );
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
     vkCmdBindVertexBuffers(cmd, 0, 1, &vb->buffer, &offset);
@@ -1032,3 +1082,28 @@ RenderEngine* getRenderEngine ( void ) {
     return &renderEngine;
 }
 
+void destroyVulkan ( void ) {
+    if (renderEngine.device != VK_NULL_HANDLE) {
+
+        vkDeviceWaitIdle(renderEngine.device);
+        
+        if (renderEngine.allocator != NULL) destroyVMA();
+
+        if (renderEngine.descriptor_pool != VK_NULL_HANDLE) {
+            vkDestroyDescriptorPool(renderEngine.device, renderEngine.descriptor_pool, NULL);
+            renderEngine.descriptor_pool = VK_NULL_HANDLE;
+        }
+        if (renderEngine.cmd_pool != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(renderEngine.device, renderEngine.cmd_pool, NULL);
+            renderEngine.cmd_pool = VK_NULL_HANDLE;
+        }
+        vkDestroyDevice(renderEngine.device, NULL);
+        renderEngine.device = VK_NULL_HANDLE;
+        renderEngine.physical_device = VK_NULL_HANDLE;
+    }
+    if (renderEngine.instance != VK_NULL_HANDLE) {
+        vkDestroyInstance(renderEngine.instance, NULL);
+        renderEngine.instance = VK_NULL_HANDLE;
+    }
+    SDL_Vulkan_UnloadLibrary ( );
+}

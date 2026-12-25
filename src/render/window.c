@@ -64,7 +64,9 @@ int survDestroyWindow(Window* window) {
     free(window);
     return OK;
 }
-
+int survWindowResetCurrentMaterial(Window* window) {
+    survSetCurrentMaterial(window, NULL);
+}
 /* INTERNAL */
 
 int getWindowCount ( void ) {
