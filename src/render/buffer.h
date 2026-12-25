@@ -1,7 +1,7 @@
 #ifndef VERTEXBUFFER_H
 #define VERTEXBUFFER_H
 
-#include "surv/render/vertexbuffer.h"
+#include "surv/render/buffer.h"
 #include "surv/render/vma.h"
 #include <vulkan/vulkan_core.h>
 

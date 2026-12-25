@@ -10,7 +10,6 @@ extern "C" {
 struct SurvTexture {
     int width, height, channels;
     usize size;
-    u8* buffer;
 
     VkImage image;
     VkImageView image_view;

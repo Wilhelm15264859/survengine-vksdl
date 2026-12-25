@@ -2,7 +2,7 @@
 #define RENDER_H
 
 #include "surv/render/material.h"
-#include "surv/render/vertexbuffer.h"
+#include "surv/render/buffer.h"
 #ifndef CMD_BUFFERS
 #   define CMD_BUFFERS 2
 #endif
@@ -14,32 +14,33 @@
 
 
 typedef struct {
-    SurvRenderMaterial* defaultMaterial;
-
     VkInstance          instance;
     VkDevice            device;
     VkPhysicalDevice    physical_device;
     VmaAllocator        allocator;
     VkCommandPool       cmd_pool;
+
     VkQueue             graphic_queue;
     VkQueue             present_queue;
+
     u32                 graphic_family;
     u32                 present_family;
+
+    VkDescriptorPool descriptor_pool;
 } RenderEngine;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+int initVulkan();
+void destroyVulkan ( void );
 int attachVulkan ( Window* window );
 void detachVulkan ( Window* window );
 
 int start ( Window* window );
 
 
-int attachVulkan(Window* window);
-void clearVk(Window* window);
-void detachVulkan(Window* window);
 void cmdPipelineBarrier2(
     VkCommandBuffer commandBuffer,
     VkImage image,
@@ -60,8 +61,6 @@ VkResult queuePresentKHR(
     VkSemaphore waitSemaphore
 );
 int recreate(Window* window);
-
-int createVertexBuffers(Window* window);
 
 RenderEngine* getRenderEngine ( void );
 

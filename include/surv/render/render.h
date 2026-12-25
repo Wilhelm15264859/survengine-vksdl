@@ -1,7 +1,7 @@
 #ifndef SURV_RENDER_H
 #define SURV_RENDER_H
 
-#include "surv/render/vertexbuffer.h"
+#include "surv/render/buffer.h"
 #include "surv/render/window.h"
 #include "surv/common.h"
 

@@ -36,6 +36,8 @@ extern "C" {
 int survSpawnWindow(Window** pwindow, const char* name, unsigned int width, unsigned int height, unsigned int x, unsigned int y);
 int survDestroyWindow(Window* window);
 
+int survWindowResetCurrentMaterial(Window* window);
+
 #ifdef __cplusplus
 }
 #endif
