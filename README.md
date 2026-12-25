@@ -1,7 +1,6 @@
 # Surv Engine
 
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
-[![Done | 11 / 27](https://img.shields.io/badge/Done-10%2F17-green)](#engine-progress)
 
 Game engine for 2D/3D games on C, using GLFW+OpenGL+CGLM stack.
 
