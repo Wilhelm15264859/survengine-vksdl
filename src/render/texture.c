@@ -14,11 +14,12 @@
 #include "surv/render/texture.h"
 #include "surv/render/ssbo.h"
 
-static int survGetTexture(const char* file_name, SurvTexture* ptexture) {
+static int survGetTexture(const char* file_name, SurvTexture* ptexture, u8** buffer) {
+    if (!buffer) return FAIL;
     int width, height, channels;
-    u8* pixels = stbi_load(file_name, &width, &height, &channels, STBI_rgb_alpha);
+    *buffer = stbi_load(file_name, &width, &height, &channels, STBI_rgb_alpha);
 
-    if (pixels == NULL)
+    if (*buffer == NULL)
         return FAIL;
 
     usize size = (usize)width * height * 4;
@@ -27,7 +28,6 @@ static int survGetTexture(const char* file_name, SurvTexture* ptexture) {
     ptexture->height = height;
     ptexture->channels = channels;
     ptexture->size = size;
-    ptexture->buffer = pixels;
 
     return OK;
 };
@@ -123,32 +123,31 @@ cleanup:
 int survSpawnTexture(Window* window, const char* file_name, SurvTexture** ptexture) {
     if (window == NULL || file_name == NULL || ptexture == NULL)
         return FAIL;
-
     SurvTexture* texture = calloc(1, sizeof(SurvTexture));
     if (texture == NULL)
         return FAIL;
 
-    if (survGetTexture(file_name, texture) != OK) {
+    u8* buffer = NULL;
+    if (survGetTexture(file_name, texture, &buffer) != OK) {
         free(texture);
         return FAIL;
     }
 
     SurvAllocation src = NULL;
     if (survGSrcMalloc(window, texture->size, &src) != OK) {
-        stbi_image_free(texture->buffer);
+        stbi_image_free(buffer);
         free(texture);
         return FAIL;
     }
-    survGMemCpy(src, texture->buffer, texture->size);
-    stbi_image_free(texture->buffer);
-    texture->buffer = NULL;
+    survGMemCpy(src, buffer, texture->size);
+    stbi_image_free(buffer);
 
     if (survGImageMalloc(window, texture) != OK) {
         survGFree(src);
         free(texture);
         return FAIL;
     }
-
+    
     int res = uploadTexture(src->buffer, texture);
     survGFree(src);
     if (res != OK) {
@@ -159,4 +158,10 @@ int survSpawnTexture(Window* window, const char* file_name, SurvTexture** ptextu
 
     *ptexture = texture;
     return OK;
+}
+
+void survDestroyTexture(SurvTexture** ptexture) {
+    survGImageFree(*ptexture);
+    free(*ptexture);
+    *ptexture = NULL;
 }

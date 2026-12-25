@@ -15,20 +15,21 @@
 #include "surv/common.h"
 #include "surv/render/render.h"
 #include "surv/core.h"
-#include "surv/render/vertexbuffer.h"
 #include "surv/render/vma.h"
 #include "surv/render/window.h"
 /* INTERNAL */
 #include "render.h"
 #include "window.h"
 #include "material.h"
-#include "vertexbuffer.h"
+#include "buffer.h"
 
 #define DESCRIPTOR_POOL_MAX_SETS 128
 
 static RenderEngine renderEngine;
 
 #define NO_FAMILY UINT32_MAX
+const char* LAYERS[] = { "VK_LAYER_KHRONOS_validation" };
+const u32 LAYER_COUNT = sizeof(LAYERS) / sizeof(const char*);
 
 int initVMA() {
     VmaAllocatorCreateInfo allocator_info = {
@@ -409,8 +410,6 @@ static bool isDeviceSuitable(
 }
 
 /* INTERNAL */
-const char* LAYERS[] = { "VK_LAYER_KHRONOS_validation" };
-const u32 LAYER_COUNT = sizeof(LAYERS) / sizeof(const char*);
 
 static const VkApplicationInfo makeAppInfo(u32 api_version) {
     return (VkApplicationInfo) {
@@ -445,7 +444,7 @@ int initVulkan ( void ) {
     }
 
     const VkApplicationInfo appinfo = makeAppInfo(api_version);
-    VkInstanceCreateInfo instance_info = makeInstanceInfo(&appinfo, LAYERS, LAYER_COUNT);
+    VkInstanceCreateInfo instance_info = makeInstanceInfo(&appinfo, LAYERS, 0);
 
     instance_info.ppEnabledExtensionNames = SDL_Vulkan_GetInstanceExtensions(&instance_info.enabledExtensionCount);
     if (instance_info.ppEnabledExtensionNames == NULL) {fprintf(stderr, "No enabled extensions\n"); rc = FAIL; goto fail; }

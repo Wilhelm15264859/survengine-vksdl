@@ -4,7 +4,8 @@
 #include "surv/common.h"
 #include "surv/file.h"
 #include "surv/render/window.h"
-#include "surv/render/vertexbuffer.h"
+#include "surv/render/buffer.h"
+#include "surv/render/texture.h"
 typedef struct SurvMaterial SurvMaterial;
 
 typedef struct {
@@ -38,6 +39,7 @@ extern "C" {
 // ... = struct Shader s1, struct Shader s2 ... struct Shader s(count-1)
 SurvMaterial* survCreateMaterial( void );
 
+
 int survSetupMaterialShader(Window* window, SurvMaterial* material, usize count, ...);
 int survSetupMaterialShaderv(Window* window, SurvMaterial* material, usize count, Shader* shaders);
 
@@ -52,6 +54,11 @@ int survMaterialSetUniform(
     SurvVertexBuffer* buffer,
     usize offset,
     usize range
+);
+int survMaterialSetTexture (
+    SurvMaterial*,
+    u32 binding,
+    SurvTexture*
 );
 #ifdef __cplusplus
 }

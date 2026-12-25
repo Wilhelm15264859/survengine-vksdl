@@ -8,21 +8,23 @@
 #include "surv/file.h"
 // #include "surv/render/texture.h"
 #include "surv/render/render.h"
-#include "surv/render/vertexbuffer.h"
+#include "surv/render/buffer.h"
 #include "surv/render/window.h"
 #include "surv/render/material.h"
+#include "surv/render/texture.h"
 #include "tritest_shaders.h"
 
 typedef struct {
 	SurvVertexBuffer* triangleubo;
 	SurvVertexBuffer* trianglevbo;
 	SurvMaterial* trianglemat;
+	SurvTexture* triangletex;
 	u32 vertexcount;
 	
-    float angle;
-    float time_acc;
-    vec3s pos;
-    vec3s campos;
+	float angle;
+	float time_acc;
+	vec3s pos;
+	vec3s campos;
 } TriangleSceneData;
 
 struct TriangleUBO {
@@ -34,6 +36,7 @@ struct TriangleUBO {
 typedef struct {
     vec3s pos;
     vec3s color;
+    vec2s uv;
 } Vertex;
 
 static TriangleSceneData state = {
@@ -53,25 +56,31 @@ static File TRIANGLE_VERTEX;
 static File TRIANGLE_FRAGMENT;
 
 static void onInit ( Payload* payload ) {
+	FILE* log = fopen("log", "wt");
 	TriangleSceneData* data = payload->ptr;
 	TRIANGLE_VERTEX = (File) {	triangle_vertex,	triangle_vertex_size };
 	TRIANGLE_FRAGMENT = (File) { 	triangle_fragment,	triangle_fragment_size };
 
 	setupParams(data);
+	
+	survSpawnTexture(payload->rootwin, "testpic.png", &data->triangletex);
+	
 	SurvVertexAttribute attrs[] = {
 		{0, 0, SURV_VERTEX_VEC3, offsetof(Vertex, pos)},
 		{1, 0, SURV_VERTEX_VEC3, offsetof(Vertex, color)},
+		{2, 0, SURV_VERTEX_VEC2, offsetof(Vertex, uv)},
 	};
 	SurvVertexBinding bind = {
 		.binding = 0,
 		.stride = sizeof(Vertex),
 		.rate = SURV_INPUT_RATE_VERTEX
 	};
-	survSetVertexAttributes(attrs, 2);
+	survSetVertexAttributes(attrs, 3);
 	survSetVertexBindings(&bind, 1);
 	data->trianglemat = survCreateMaterial();
-	survSetupMaterialBinding ( payload->rootwin, data->trianglemat, 1,
-		(SurvMaterialBinding) { 0, SURV_DESCRIPTOR_UNIFORM_BUFFER, SURV_SHADER_STAGE_VERTEX_BIT }
+	survSetupMaterialBinding ( payload->rootwin, data->trianglemat, 2,
+		(SurvMaterialBinding) { 0, SURV_DESCRIPTOR_UNIFORM_BUFFER, SURV_SHADER_STAGE_VERTEX_BIT },
+		(SurvMaterialBinding) { 1, SURV_DESCRIPTOR_SAMPLER, SURV_SHADER_STAGE_FRAGMENT_BIT }
 	);
 	survSetupMaterialShader ( payload->rootwin, data->trianglemat, 2,
 		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT,	"main",	TRIANGLE_VERTEX		},
@@ -79,9 +88,9 @@ static void onInit ( Payload* payload ) {
 	);
 	
 	static const Vertex vertices[] = {
-		{ { -0.5f, -0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f } },
-		{ {  0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f } },
-		{ {  0.0f,  0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f } },
+		{ { -0.5f, -0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f }, {0.0f, 0.0f} },
+		{ {  0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f }, {1.0f, 0.0f} },
+		{ {  0.0f,  0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f }, {0.5f, 1.0f} },
 	};
 
 	data->vertexcount = sizeof(vertices) / sizeof(Vertex);
@@ -90,7 +99,12 @@ static void onInit ( Payload* payload ) {
 	survBufferCreate(&data->trianglevbo, sizeof(vertices), SURV_BUFFER_USAGE_VERTEX | SURV_BUFFER_USAGE_WRITE);
 	survBufferWrite(data->trianglevbo, vertices, 0, sizeof(vertices));
 
-	survMaterialSetUniform(data->trianglemat, 0, data->triangleubo, 0, sizeof(struct TriangleUBO));
+	int res = survMaterialSetUniform(data->trianglemat, 0, data->triangleubo, 0, sizeof(struct TriangleUBO));
+	fprintf(log, "survMaterialSetUniform: %d\n", res);
+	res = survMaterialSetTexture(data->trianglemat, 1, data->triangletex);
+	fprintf(log, "survMaterialSetTexture: %d\n", res);
+	fflush(log);
+	fclose(log);
 }
 
 static void onUpdate ( Payload* payload ) {
@@ -137,6 +151,7 @@ static void onTerminate ( Payload* payload ) {
 	survBufferDestroy(&data->trianglevbo);
 	survBufferDestroy(&data->triangleubo);
 	survDestroyMaterial(data->trianglemat);
+	survDestroyTexture(&data->triangletex);
 	data->trianglemat = NULL;
 }
 

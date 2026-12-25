@@ -8,9 +8,10 @@
 #include "surv/common.h"
 
 #include "window.h"
-#include "vertexbuffer.h"
+#include "buffer.h"
 #include "render.h"
 #include "material.h"
+#include "texture.h"
 
 
 static VkVertexInputBindingDescription* vert_bindings = NULL;
@@ -435,7 +436,13 @@ int survSetCurrentMaterial(Window* window, SurvMaterial* material) {
     window->current_material = material;
     return OK;
 }
-int survMaterialSetUniform(SurvMaterial* material, u32 binding, SurvVertexBuffer* buffer, usize offset, usize range) {
+int survMaterialSetUniform(
+    SurvMaterial* material,
+    u32 binding,
+    SurvVertexBuffer* buffer,
+    usize offset,
+    usize range
+) {
     if (getRenderEngine()->device == VK_NULL_HANDLE) return FAIL;
     VkDevice device = getRenderEngine()->device;
     if (material == NULL || buffer == NULL || range == 0 || offset + range > buffer->capacity) return FAIL;
@@ -455,6 +462,37 @@ int survMaterialSetUniform(SurvMaterial* material, u32 binding, SurvVertexBuffer
     return OK;
 }
 
+int survMaterialSetTexture (
+    SurvMaterial* material,
+    u32 binding,
+    SurvTexture* texture
+) {
+    if (getRenderEngine()->device == VK_NULL_HANDLE) return FAIL;
+    VkDevice device = getRenderEngine()->device;
+    if (material == NULL || texture == NULL) return FAIL;
+    if (material->set == VK_NULL_HANDLE) return FAIL;
+    if (texture->sampler == VK_NULL_HANDLE ||
+        texture->image_view == VK_NULL_HANDLE
+    ) return FAIL;
+
+    VkDescriptorImageInfo dii = {
+        .sampler = texture->sampler,
+        .imageView = texture->image_view,
+        .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+     };
+    VkWriteDescriptorSet wds = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .pNext = NULL,
+        .dstSet = material->set,
+        .dstBinding = binding,
+        .dstArrayElement = 0,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo = &dii,
+    };
+    vkUpdateDescriptorSets(device, 1, &wds, 0, NULL);
+    return OK;
+}
 void survDestroyMaterial(SurvMaterial* material) {
     if (!material) return;
     VkDevice device = getRenderEngine()->device;

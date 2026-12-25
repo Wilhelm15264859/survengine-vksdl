@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 int survSpawnTexture(Window* window, const char* file_name, SurvTexture** ptexture);
-
+void survDestroyTexture(SurvTexture** ptexture);
 #ifdef __cplusplus
 }
 #endif

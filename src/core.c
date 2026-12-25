@@ -3,6 +3,7 @@
 #include <string.h>
 
 
+#include "stb/image.h"
 #include <SDL3/SDL.h>
 
 #include "surv/core.h"
@@ -124,6 +125,7 @@ int main ( int argc, const char* argv[] ) {
         fprintf( stderr, "Failed to init Vulkan\n");
         return FAIL;
     }
+    stbi_set_flip_vertically_on_load(true);
     if ( survSpawnWindow ( &state.payload.rootwin, state.title, DEFAULT_WIDTH, DEFAULT_HEIGHT, 0, 0 ) != OK ) {
 		return FAIL;
 	}

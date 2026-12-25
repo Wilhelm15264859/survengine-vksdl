@@ -2,7 +2,7 @@
 #define RENDER_H
 
 #include "surv/render/material.h"
-#include "surv/render/vertexbuffer.h"
+#include "surv/render/buffer.h"
 #ifndef CMD_BUFFERS
 #   define CMD_BUFFERS 2
 #endif

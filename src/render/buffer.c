@@ -2,9 +2,9 @@
 #include <string.h>
 #include <vulkan/vulkan_core.h>
 #include <wchar.h>
-#include "vertexbuffer.h"
+#include "buffer.h"
 #include "render.h"
-#include "surv/render/vertexbuffer.h"
+
 #include "window.h"
 #include "surv/common.h"
 #include "surv/render/vma.h"
