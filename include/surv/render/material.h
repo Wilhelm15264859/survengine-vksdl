@@ -8,15 +8,17 @@
 #include "surv/render/texture.h"
 typedef struct SurvMaterial SurvMaterial;
 
+enum SurvShaderStageBits {
+    SURV_SHADER_STAGE_VERTEX_BIT                    = 1 << 0,
+    SURV_SHADER_STAGE_TESSELLATION_CONTROL_BIT      = 1 << 1,
+    SURV_SHADER_STAGE_TESSELLATION_EVALUATION_BIT   = 1 << 2,
+    SURV_SHADER_STAGE_GEOMETRY_BIT                  = 1 << 3,
+    SURV_SHADER_STAGE_FRAGMENT_BIT                  = 1 << 4,
+    SURV_SHADER_STAGE_COMPUTE_BIT                   = 1 << 5,
+};
+
 typedef struct {
-    enum SurvShaderStageBits {
-        SURV_SHADER_STAGE_VERTEX_BIT                    = 1 << 0,
-        SURV_SHADER_STAGE_TESSELLATION_CONTROL_BIT      = 1 << 1,
-        SURV_SHADER_STAGE_TESSELLATION_EVALUATION_BIT   = 1 << 2,
-        SURV_SHADER_STAGE_GEOMETRY_BIT                  = 1 << 3,
-        SURV_SHADER_STAGE_FRAGMENT_BIT                  = 1 << 4,
-        SURV_SHADER_STAGE_COMPUTE_BIT                   = 1 << 5,
-    } stage;
+    enum SurvShaderStageBits stage;
     const char* entryPoint;
     File file;
 } Shader;

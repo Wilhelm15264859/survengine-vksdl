@@ -1,4 +1,4 @@
-set(TRIANGLETEST_EXAMPLE OFF CACHE BOOL "Triangletest example")
+# set(TRIANGLETEST_EXAMPLE OFF CACHE BOOL "Triangletest example")
 set(ECSUSAGE_EXAMPLE OFF CACHE BOOL "ecsusage example")
 
 add_subdirectory(emptywin)

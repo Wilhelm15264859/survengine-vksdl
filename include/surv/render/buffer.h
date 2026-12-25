@@ -4,6 +4,10 @@
 #include "surv/common.h"
 #include "surv/render/window.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 
 enum SurvBufferUsage {
 	SURV_BUFFER_USAGE_VERTEX	= 1 << 0,
@@ -24,5 +28,9 @@ int survBufferCreate(SurvVertexBuffer** out, usize capacity, enum SurvBufferUsag
 int survBufferDestroy(SurvVertexBuffer** pbuffer);
 int survBufferWrite(SurvVertexBuffer* buffer, const void* data, usize offset, usize size);
 int survBufferRead(SurvVertexBuffer* buffer, void* data, usize offset, usize size);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* SURV_RENDERBUFFER_H */

@@ -115,7 +115,7 @@ static const VkShaderStageFlagBits convertStage(enum SurvShaderStageBits stage) 
 static const VkDescriptorType convertType(enum SurvDescriptorType type) {
     switch (type)
     {
-    case SURV_DESCRIPTOR_SAMPLER: return VK_DESCRIPTOR_TYPE_SAMPLER;
+    case SURV_DESCRIPTOR_SAMPLER: return VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     case SURV_DESCRIPTOR_UNIFORM_BUFFER: return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     default: return VK_DESCRIPTOR_TYPE_MAX_ENUM;
     }
