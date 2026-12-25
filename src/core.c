@@ -1,13 +1,26 @@
-#include "surv/core.h"
-#include "render/render.h"
-#include "surv/common.h"
-#include "surv/render/window.h"
+#include <SDL3/SDL_init.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+
+
+#include "stb/image.h"
+#include <SDL3/SDL.h>
+
+#include "surv/core.h"
+#include "surv/common.h"
+#include "surv/render/material.h"
+#include "surv/render/window.h"
+
+#include "render/render.h"
+#include "render/material.h"
+#include "render/window.h"
+#include "input.h"
+#include "default_shaders.h"
 
 #define MAX_DELTA_TIME 0.1
 
+static const char* appname = "surv-app";
+static unsigned int appversion = SURV_MAKE_VERSION(0, 0, 1);
 
 static struct {
     int status;
@@ -40,7 +53,59 @@ void survStopPlay ( void ) {
 void survSetTitle ( const char _title[64] ) {
     memcpy(state.title, _title, MIN(strlen(_title), 64));
 }
-
+void survSetApplicationName(const char* name) {
+    appname = name;
+}
+const char* survGetApplicationName(void) {
+    return appname;
+}
+void survSetApplicationVersion(unsigned int major, unsigned int minor, unsigned int patch) {
+    appversion = SURV_MAKE_VERSION(major, minor, patch);
+}
+unsigned int survGetApplicationVersion( void ) {
+    return appversion;
+}
+static void pollEvents ( void ) {
+    SDL_Event event;
+    union InputEvents e;
+    handler h;
+    while ( SDL_PollEvent ( &event ) ) {
+        switch (event.type)
+        {
+        case SDL_EVENT_MOUSE_MOTION:
+            e.mm.xrel = event.motion.xrel;
+            e.mm.yrel = event.motion.yrel;
+            h = getEventHandler(INPUT_EVENT_MOUSE_MOTION);
+            if (h != NULL) h ((InputEvent) {.type = INPUT_EVENT_MOUSE_MOTION, .event = e});
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            e.mb.action = event.type - SDL_EVENT_MOUSE_BUTTON_DOWN + SURV_ACTION_PRESS;
+            e.mb.button = event.button.button;
+            e.mb.x = event.button.x;
+            e.mb.y = event.button.y;
+            h = getEventHandler(INPUT_EVENT_MOUSE_BUTTON);
+            if (h != NULL) h ((InputEvent) {.type = INPUT_EVENT_MOUSE_BUTTON, .event = e});
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            e.k.action = event.type - SDL_EVENT_KEY_DOWN + SURV_ACTION_PRESS;
+            if (event.key.key > 0xFF) break;
+            e.k.key = event.key.key;
+            e.k.mod = event.key.mod;
+            e.k.scancode = event.key.scancode;
+            h = getEventHandler(INPUT_EVENT_KEY);
+            if (h != NULL) h ((InputEvent) {.type = INPUT_EVENT_KEY, .event = e});
+            break;
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            survStopPlay();
+            break;
+        
+        default:
+            break;
+        }
+    }
+}
 static void applyScene ( void ) {
     state.payload.ptr = state.nextScene->payload;
     state.srender = state.nextScene->render;
@@ -51,29 +116,42 @@ static void applyScene ( void ) {
 }
 
 int main ( int argc, const char* argv[] ) {
-    if ( renderInit ( ) != OK ) {
-        printf ( "Failed to init render\n");
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        fprintf( stderr, "Failed to init SDL\n");
         return -1;
     }
     state.status = preinit ( );
-    if ( survWindowSpawn ( &state.payload.rootwin, state.title) != OK ) {
+    if (initVulkan ( ) == FAIL) {
+        fprintf( stderr, "Failed to init Vulkan\n");
+        return FAIL;
+    }
+    stbi_set_flip_vertically_on_load(true);
+    if ( survSpawnWindow ( &state.payload.rootwin, state.title, DEFAULT_WIDTH, DEFAULT_HEIGHT, 0, 0 ) != OK ) {
 		return FAIL;
 	}
     if (state.status != 0) {
         state.playing = 0;
     }
 
-    double last_time = glfwGetTime ( );
+
+	survSetupMaterialShader(state.payload.rootwin, state.payload.rootwin->default_material, 2,
+		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT, "main", (File) {default_vertex, default_vertex_size}},
+		(Shader) { SURV_SHADER_STAGE_FRAGMENT_BIT, "main", (File) {default_fragment, default_fragment_size}}
+	);
+
+    u64 last_time = SDL_GetPerformanceCounter ( );
+    const double perf_freq = (double)SDL_GetPerformanceFrequency ( );
 
     while ( state.playing == 1 ) {
-        double current_time = glfwGetTime ( );
-        double delta = current_time - last_time;
+        u64 current_time = SDL_GetPerformanceCounter ( );
+        double delta = (double)( current_time - last_time ) / perf_freq;
         last_time = current_time;
 
         if (delta > MAX_DELTA_TIME) delta = MAX_DELTA_TIME;
         state.payload.delta = delta;
 
         if ( state.nextScene ) {
+            vkDeviceWaitIdle(getRenderEngine()->device);
             if ( state.sterm ) state.sterm ( &state.payload );
             applyScene ( );
             state.nextScene = NULL;
@@ -81,15 +159,20 @@ int main ( int argc, const char* argv[] ) {
         
         if ( state.supdate ) state.supdate ( &state.payload );
         
-        survWindowClear( state.payload.rootwin );
+        // survWindowClear( state.payload.rootwin );
+	    survSetCurrentMaterial(state.payload.rootwin, state.payload.rootwin->default_material);
         if ( state.srender ) state.srender ( &state.payload );
-        survWindowSwapBuffers( state.payload.rootwin );
-        renderPollEvents ( );
+        
+        pollEvents ( );
     }
     
+    vkDeviceWaitIdle(getRenderEngine()->device);
     if ( state.sterm ) state.sterm ( &state.payload );
-    postterminate();
+    survDestroyMaterial(state.payload.rootwin->default_material);
+    state.payload.rootwin->default_material = NULL;
+    postterminate ( );
     survDestroyWindow( state.payload.rootwin );
-    renderTerminate ( );
+    destroyVulkan ( );
+    SDL_Quit();
     return state.status;
 }

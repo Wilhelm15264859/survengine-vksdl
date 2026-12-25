@@ -1,19 +1,12 @@
 #ifndef SURV_RENDER_SSBO_H
 #define SURV_RENDER_SSBO_H
 
-/* MACRO DEFINITIONS */
-#define SSBO_MAX 32
-
-/* Headers */
-    /* STD */
-#include <stddef.h>
-
-    /* Libraries */
-#include "surv/render/renderobject.h"
-#include "surv/render/common.h"
+#include "surv/render/window.h"
+#include "surv/render/texture.h"
 
 /* Types */
-typedef unsigned int ssbo_t;
+typedef struct StorageAllocation StorageAllocation;
+typedef StorageAllocation* SurvAllocation;
 
 /* Functions */
 
@@ -21,15 +14,15 @@ typedef unsigned int ssbo_t;
 extern "C" {
 #endif
 
-int survSpawnSSBO ( ssbo_t*, window_t );
-void survDropSSBO ( window_t, ssbo_t );
-
-int survSSBOSetData ( window_t, ssbo_t, size_t, const void*, enum Usage );
-int survSSBOSetSubData ( window_t, ssbo_t, size_t offset, size_t size, const void* );
-
-int survSSBOBind( window_t window, ssbo_t ssbo, unsigned int slot );
+int survGMalloc(Window* window, usize size, SurvAllocation* pstorage);
+void survGFree(SurvAllocation storage);
+void survGMemCpy(SurvAllocation storage, void* src, usize size);
+int survGSrcMalloc(Window* window, usize size, SurvAllocation* pstorage);
+int survGImageMalloc(Window* window, SurvTexture* texture);
+void survGImageFree(SurvTexture* texture);
 
 #ifdef __cplusplus
 }
 #endif
+
 #endif /* SURV_RENDER_SSBO_H */

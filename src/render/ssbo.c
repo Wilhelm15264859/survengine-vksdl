@@ -1,173 +1,194 @@
 /* STD */
-#include <stddef.h>
+#include <stdlib.h>
 
-/* Local */
-#include "surv/render/common.h"
-#include "ssbo.h"
-#include "util.h"
-#include "render.h"
-
-/* Libraries */
-#include "glad/gl.h"
 
 #include "surv/common.h"
 #include "surv/render/window.h"
-#include "surv/render/renderobject.h"
 #include "surv/render/ssbo.h"
 
+/* Local */
+#include "window.h"
+#include "ssbo.h"
+#include "render.h"
+#include "texture.h"
 
-static GLuint ssbos[SSBO_MAX * WINDOW_MAX] = { 0 };
-static size_t ssbo_sizes[SSBO_MAX * WINDOW_MAX] = { 0 };
-static unsigned int gapcount[WINDOW_MAX] = { 0 };
-static unsigned int ssbo_last[WINDOW_MAX] = {
-    SSBO_MAX * 0,
-    SSBO_MAX * 1,
-    SSBO_MAX * 2,
-    SSBO_MAX * 3,
-    SSBO_MAX * 4,
-    SSBO_MAX * 5,
-    SSBO_MAX * 6,
-    SSBO_MAX * 7,
-    SSBO_MAX * 8,
-    SSBO_MAX * 9,
-    SSBO_MAX * 10,
-    SSBO_MAX * 11,
-    SSBO_MAX * 12,
-    SSBO_MAX * 13,
-    SSBO_MAX * 14,
-    SSBO_MAX * 15,
-};
+int survGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
+    if (!pstorage)
+        return FAIL;
 
-int survSpawnSSBO ( ssbo_t* ssbo, window_t window ) {
-    if ( !ssbo || window >= WINDOW_MAX ) return FAIL;
+    StorageAllocation* out_storage = calloc(1, sizeof(StorageAllocation));
+    out_storage->window = window;
 
-    GladGLContext* gl = NULL;
-    if ( windowGetContext(&gl, window ) == FAIL ) return FAIL;
+    VkBufferCreateInfo buffer_info = {
+    .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = size,
+        .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE
+    };
 
-    unsigned int start = SSBO_MAX * window;
-    unsigned int idx = 0;
-    int found_gap = 0;
-    
-    if ( gapcount [ window ] > 0 ) {
-        for ( unsigned int i = 0; i < ssbo_last[window] - start; i++ ) {
-            if ( ssbos[start + i] == 0 ) {
-                idx = start + i;
-                found_gap = 1;
-                break;
-            }
+    VmaAllocationCreateInfo alloc_info = {
+        .usage = VMA_MEMORY_USAGE_AUTO,
+        .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+                 VMA_ALLOCATION_CREATE_MAPPED_BIT
+    };
+
+    VkResult res = vmaCreateBuffer(
+        getRenderEngine()->allocator,
+        &buffer_info,
+        &alloc_info,
+        &out_storage->buffer,
+        &out_storage->allocation,
+        &out_storage->info
+    );
+
+    if (res != VK_SUCCESS)
+        return FAIL;
+
+    *pstorage = out_storage;
+
+    return OK;
+}
+int survGSrcMalloc(Window* window, usize size, StorageAllocation** pstorage) {
+    if (!pstorage)
+        return FAIL;
+
+    StorageAllocation* out_storage = calloc(1, sizeof(StorageAllocation));
+    out_storage->window = window;
+
+    VkBufferCreateInfo buffer_info = {
+    .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = size,
+        .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE
+    };
+
+    VmaAllocationCreateInfo alloc_info = {
+        .usage = VMA_MEMORY_USAGE_AUTO,
+        .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+                 VMA_ALLOCATION_CREATE_MAPPED_BIT
+    };
+
+    VkResult res = vmaCreateBuffer(
+        getRenderEngine()->allocator,
+        &buffer_info,
+        &alloc_info,
+        &out_storage->buffer,
+        &out_storage->allocation,
+        &out_storage->info
+    );
+
+    if (res != VK_SUCCESS)
+        return FAIL;
+
+    *pstorage = out_storage;
+
+    return OK;
+}
+
+int survGImageMalloc(Window* window, SurvTexture* texture) {
+    VkImageCreateInfo image_info = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .imageType = VK_IMAGE_TYPE_2D,
+        .format = VK_FORMAT_R8G8B8A8_SRGB,
+        .extent = { (u32)texture->width, (u32)texture->height, 1 },
+        .mipLevels = 1,
+        .arrayLayers = 1,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+    };
+
+    VmaAllocationCreateInfo alloc_info = {
+        .usage = VMA_MEMORY_USAGE_AUTO
+    };
+
+    VkImage image = VK_NULL_HANDLE;
+    VmaAllocation image_alloc = VK_NULL_HANDLE;
+
+    VkResult res = vmaCreateImage(
+        getRenderEngine()->allocator,
+        &image_info,
+        &alloc_info,
+        &image,
+        &image_alloc,
+        NULL
+    );
+    if (res != VK_SUCCESS) return FAIL;
+
+    texture->allocation = image_alloc;
+    texture->image      = image;
+
+    VkImageViewCreateInfo view_info = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .image = image,
+        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .format = VK_FORMAT_R8G8B8A8_SRGB,
+        .subresourceRange = {
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1
         }
-    }
-    if ( !found_gap ) {
-        if ( ssbo_last[window] >= SSBO_MAX * ( window + 1 ) ) return FAIL;
-        idx = ssbo_last[window];
-    }
+    };
 
-    gl->GenBuffers ( 1, &ssbos[idx] );
-    if ( ssbos[idx] == 0 ) {
+    VkImageView view = VK_NULL_HANDLE;
+    res = vkCreateImageView(getRenderEngine()->device, &view_info, NULL, &view);
+    if (res != VK_SUCCESS) {
+        vmaDestroyImage(getRenderEngine()->allocator, image, image_alloc);
         return FAIL;
     }
 
-    if ( !found_gap ) ssbo_last[window] ++;
-    else gapcount[window] --;
+    VkSamplerCreateInfo sampler_info = {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
 
-    *ssbo = idx + 1;
-    return OK;
-}
-void survDropSSBO ( window_t window, ssbo_t ssbo ) {
-    if ( window >= WINDOW_MAX || ssbo <= SSBO_MAX * window || ssbo > SSBO_MAX * ( window + 1 ) ) return;
+        .magFilter = VK_FILTER_LINEAR,
+        .minFilter = VK_FILTER_LINEAR,
+        .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
 
-    GladGLContext* gl = NULL;
-    if ( windowGetContext(&gl, window ) == FAIL ) return;
-    if ( ssbos[ssbo - 1] == 0 ) return;
-    gl->DeleteBuffers ( 1, &ssbos[ssbo - 1] );
+        .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+        .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+        .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
 
-    ssbos[ssbo - 1] = 0;
-    
-    ssbo_sizes[ssbo - 1] = 0;
-    gapcount[window] ++;
-}
+        .anisotropyEnable = VK_FALSE,
+        .maxAnisotropy = 1.0f,
+        .minLod = 0.0f,
+        .maxLod = VK_LOD_CLAMP_NONE
+    };
 
-int survSSBOSetData(
-    window_t window,
-    ssbo_t ssbo,
-    size_t size,
-    const void* data,
-    enum Usage usage
-) {
-    if (window >= WINDOW_MAX ||
-        ssbo <= SSBO_MAX * window ||
-        ssbo > SSBO_MAX * ( window + 1 )
-    ) return FAIL;
-    
-    GladGLContext* gl = NULL;
-    if ( windowGetContext(&gl, window ) == FAIL ) return FAIL;
-    
-    if ( data == NULL || size == 0 ) return FAIL;
+    VkSampler sampler = VK_NULL_HANDLE;
+    res = vkCreateSampler(getRenderEngine()->device, &sampler_info, NULL, &sampler);
+    if (res != VK_SUCCESS) {
+        vkDestroyImageView(getRenderEngine()->device, view, NULL);
+        return FAIL;
+    }
 
-    ssbo_t idx = ssbo - 1;
-    if ( ssbos[idx] == 0 ) return FAIL;
-
-    gl->BindBuffer ( GL_SHADER_STORAGE_BUFFER, ssbos[idx] );
-    gl->BufferData ( GL_SHADER_STORAGE_BUFFER, size, data, getUsage( usage ) );
-    gl->BindBuffer ( GL_SHADER_STORAGE_BUFFER, 0 );
-
-    ssbo_sizes[idx] = size;
-
+    texture->image_view = view;
+    texture->sampler = sampler;
     return OK;
 }
 
-int survSSBOSetSubData (
-    window_t window,
-    ssbo_t ssbo,
-    size_t offset,
-    size_t size,
-    const void* data
-) {
-    if (window >= WINDOW_MAX ||
-        ssbo <= SSBO_MAX * window ||
-        ssbo > SSBO_MAX * ( window + 1 ) ||
-        data == NULL ||
-        size == 0
-    ) return FAIL;
-
-    ssbo_t idx = ssbo - 1;
-    if ( ssbos[idx] == 0 ) return FAIL;
-    if ( offset > ssbo_sizes[idx] || size > ssbo_sizes[idx] - offset ) return FAIL;
-
-    GladGLContext* gl = NULL;
-    if ( windowGetContext ( &gl, window ) == FAIL ) return FAIL;
-
-    gl->BindBuffer ( GL_SHADER_STORAGE_BUFFER, ssbos[idx] );
-    gl->BufferSubData ( GL_SHADER_STORAGE_BUFFER, offset, size, data );
-    gl->BindBuffer ( GL_SHADER_STORAGE_BUFFER, 0 );
-    
-    return OK;
+void survGFree(StorageAllocation* storage) {
+    vmaDestroyBuffer(getRenderEngine()->allocator, storage->buffer, storage->allocation);
+    free(storage);
+}
+void survGImageFree(SurvTexture* texture) {
+    vkDestroySampler(
+        getRenderEngine()->device,
+        texture->sampler,
+        NULL
+    );
+    vkDestroyImageView(
+        getRenderEngine()->device,
+        texture->image_view,
+        NULL
+    );
+    vmaDestroyImage(getRenderEngine()->allocator, texture->image, texture->allocation);
 }
 
-int survSSBOBind(
-    window_t window,
-    ssbo_t ssbo,
-    unsigned int slot
-) {
-    if (window >= WINDOW_MAX ||
-        ssbo <= SSBO_MAX * window ||
-        ssbo > SSBO_MAX * ( window + 1 )
-    ) return FAIL;
-    
-    GladGLContext* gl = NULL;
-    if ( windowGetContext(&gl, window ) == FAIL ) return FAIL;
-    
-    ssbo_t idx = ssbo - 1;
-    if ( ssbos[idx] == 0 ) return FAIL;
-    
-    gl->BindBufferBase ( GL_SHADER_STORAGE_BUFFER, slot, ssbos[idx] );
-    
-    return OK;
-}
-
-/* ENGINE */
-
-GLuint getSSBOReal ( ssbo_t ssbo ) {
-    if (ssbo == 0 || ssbo > SSBO_MAX * WINDOW_MAX ) return 0;
-    return ssbos [ ssbo - 1];
+void survGMemCpy(StorageAllocation* storage, void* src, usize size) {
+    memcpy(storage->info.pMappedData, src, size);
+    vmaFlushAllocation(getRenderEngine()->allocator, storage->allocation, 0, size);
 }

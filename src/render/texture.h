@@ -2,13 +2,20 @@
 #define TEXTURE_H
 
 #include "surv/render/texture.h"
-#include "glad/gl.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-GLuint getTextureId ( texture_t );
+struct SurvTexture {
+    int width, height, channels;
+    usize size;
+
+    VkImage image;
+    VkImageView image_view;
+    VkSampler sampler;
+    VmaAllocation allocation;
+};
 
 #ifdef __cplusplus
 }

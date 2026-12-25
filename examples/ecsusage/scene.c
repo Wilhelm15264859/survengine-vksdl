@@ -3,7 +3,6 @@
 
 #include "surv/core.h"
 #include "surv/render/shader.h"
-#include "surv/render/shaderprogram.h"
 #include "surv/render/renderobject.h"
 #include "surv/render/ssbo.h"
 

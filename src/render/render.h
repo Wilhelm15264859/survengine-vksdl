@@ -1,42 +1,70 @@
 #ifndef RENDER_H
 #define RENDER_H
-#   ifdef ENGINE
-#       ifndef GLFW_INCLUDE_NONE
-#          define GLFW_INCLUDE_NONE
-#       endif
 
-#       include "surv/render/common.h"
-#       include "surv/render/input.h"
-#       include "surv/render/window.h"
-#       include "GLFW/glfw3.h"
+#include "surv/render/material.h"
+#include "surv/render/buffer.h"
+#ifndef CMD_BUFFERS
+#   define CMD_BUFFERS 2
+#endif
 
-#       ifdef __cplusplus
+#include <vulkan/vulkan_core.h>
+
+#include "surv/common.h"
+#include "surv/render/window.h"
+
+
+typedef struct {
+    VkInstance          instance;
+    VkDevice            device;
+    VkPhysicalDevice    physical_device;
+    VmaAllocator        allocator;
+    VkCommandPool       cmd_pool;
+
+    VkQueue             graphic_queue;
+    VkQueue             present_queue;
+
+    u32                 graphic_family;
+    u32                 present_family;
+
+    VkDescriptorPool descriptor_pool;
+} RenderEngine;
+
+#ifdef __cplusplus
 extern "C" {
-#       endif
+#endif
 
-int renderInit ( void );
-void renderTerminate ( void );
+int initVulkan();
+void destroyVulkan ( void );
+int attachVulkan ( Window* window );
+void detachVulkan ( Window* window );
 
-void renderPollEvents ( void );
+int start ( Window* window );
 
-void renderFirstMouse ( window_t window );
 
-void renderKeyCallback ( GLFWwindow* window, int key, int scancode, int action, int mods );
-void renderMouseButtonCallback ( GLFWwindow* window, int button, int action, int mods );
-void renderCursorPosCallback ( GLFWwindow* window, double xpos, double ypos );
+void cmdPipelineBarrier2(
+    VkCommandBuffer commandBuffer,
+    VkImage image,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout
+);
+VkResult queueSubmit2(
+    VkQueue queue,
+    VkCommandBuffer commandBuffer,
+    VkSemaphore waitSemaphore,
+    VkSemaphore signalSemaphore,
+    VkFence fence
+);
+VkResult queuePresentKHR(
+    VkQueue queue,
+    VkSwapchainKHR swapchain,
+    size_t imageIndex,
+    VkSemaphore waitSemaphore
+);
+int recreate(Window* window);
 
-int windowGetIndex ( window_t*, GLFWwindow* );
+RenderEngine* getRenderEngine ( void );
 
-void* windowGethandler ( window_t, enum InputEventType type );
-
-#       ifdef RENDER
-#           include "glad/gl.h"
-int windowGetContext ( GladGLContext** pctx, window_t window );
-#       endif
-
-#       ifdef __cplusplus
+#ifdef __cplusplus
 }
-#       endif
-
-#   endif
+#endif
 #endif /* RENDER_H */

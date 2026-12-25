@@ -1,18 +1,16 @@
 #ifndef SSBO_H
 #define SSBO_H
 
+#include "surv/common.h"
+#include "surv/render/window.h"
 #include "surv/render/ssbo.h"
 
-/* For internal methods of ssbo */
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-unsigned int getSSBOReal ( ssbo_t ssbo );
-
-#ifdef __cplusplus
-}
-#endif
+struct StorageAllocation {
+    Window*           window;
+    VmaAllocationInfo info;
+    VmaAllocation     allocation;
+    VkBuffer          buffer;
+};
 
 #endif /* SSBO_H */
