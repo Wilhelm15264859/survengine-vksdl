@@ -1,6 +1,5 @@
 # Surv Engine
 
-[![CMake on multiple platforms](https://github.com/stalker57241/survengine/actions/workflows/cmake-multi-platform.yml/badge.svg?branch=root)](https://github.com/stalker57241/survengine/actions/workflows/cmake-multi-platform.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 [![Done | 11 / 27](https://img.shields.io/badge/Done-10%2F17-green)](#engine-progress)
 
@@ -9,18 +8,16 @@ Game engine for 2D/3D games on C, using GLFW+OpenGL+CGLM stack.
 ## Engine progress
 
 - [x] Mainloop processing
-- [x] Window management (Using [`GLFW`](https://github.com/glfw/glfw))
-- [x] Render system (Using [`GLAD`](https://gen.glad.sh))
+- [x] Window management (Using `SDL3`)
+- [x] Render system (Using `Vulkan`)
     - [x] Basic triangle-by-triangle render
     - [x] Shader programs applying
     - [x] Mesh instancing support
-    - [ ] Vulkan support
+    - [X] Vulkan support
 - [x] Texture loading (Using [`stb_image`](https://github.com/nothings/stb))
 - [x] Matrix processing (Using [`cglm`](https://github.com/recp/cglm))
 - [ ] File management (Partially)
-    - [ ] Shader reading
-        - [x] Basic reading
-        - [ ] Using [`stb_include`](https://github.com/nothings/stb/blob/master/stb_include.h)
+    - [X] Shader reading (Inlined)
     - [x] Texture reading
     - [ ] Archive reading
     - [ ] dynamic link library reading
@@ -58,19 +55,21 @@ Engine core controls gameloop itself. Application must implement function `prein
 **`triangle.vertex.glsl`**
 
 ```glsl
-#version 330 core
+#version 450 core
 layout (location = 0) in vec3 a_Pos;
 layout (location = 1) in vec3 a_Color;
 
-uniform mat4 u_Model;
-uniform mat4 u_View;
-uniform mat4 u_Projection;
-
-out vec3 v_Color;
+layout (set = 0, binding = 0) uniform TriangleUBO {
+    mat4 model;
+    mat4 view;
+    mat4 projection;
+} ubo;
+layout (location = 0) out vec3 v_Color;
 
 void main() {
     v_Color = a_Color;
-    gl_Position = u_Projection * u_View * u_Model * vec4(a_Pos, 1.0);
+    mat4 m = ubo.projection * ubo.view * ubo.model;
+    gl_Position = m * vec4(a_Pos, 1.0);
 }
 ```
 
@@ -78,8 +77,9 @@ void main() {
 
 ```glsl
 #version 330 core
-in vec3 v_Color;
-out vec4 FragColor;
+layout (location = 0) in vec3 v_Color;
+
+layout (location = 0) out vec4 FragColor;
 
 void main() {
     FragColor = vec4(v_Color, 1.0);
@@ -103,38 +103,49 @@ void main() {
 #include "surv/render/renderobject.h"
 
 typedef struct {
-    shaderprogram_t program;
-    renderobject_t triangle;
-
-    float angle;
-    vec3s campos;
-} GameState;
+	SurvVertexBuffer* triangleubo;
+	SurvVertexBuffer* trianglevbo;
+	SurvMaterial* trianglemat;
+	u32 vertexcount;
+	
+	float angle;
+	float time_acc;
+	vec3s pos;
+	vec3s campos;
+} TriangleSceneData;
 
 typedef struct {
-    float pos[3];
-    float color[3];
+    vec3s pos;
+    vec3s color;
 } Vertex;
 
-static GameState state;
+struct TriangleUBO {
+	_Alignas(16) mat4s model;
+	_Alignas(16) mat4s view;
+	_Alignas(16) mat4s projection;
+};
+
+static TriangleSceneData state = {
+	.trianglevbo = NULL,
+	.triangleubo = NULL,
+	.trianglemat = NULL,
+	.vertexcount = 3,
+};
+
+static void setupParams (TriangleSceneData* data) {
+	data->angle = 0.0f;
+	data->time_acc = 0.0f;
+	data->pos = (vec3s){{ 0.0f, 0.0f, 0.0f }};
+	data->campos = (vec3s){{ 0.0f, 0.0f, 3.0f }};
+
+}
 
 static void onInit ( Payload* pl ) {
     /* Getting our payload (See main_scene::payload) */
-    GameState* data = pl->ptr;
+	TriangleSceneData* data = payload->ptr;
 
     /* Setup state */
-    data->angle = 0.0f;
-    data->campos = (vec3s){{ 0.0f, 0.0f, 3.0f }};
-
-    // Compilation and linkage of shader program
-    shader_t vs = survReadShader ( pl->rootwin, "triangle.vertex.glsl", SHADER_TYPE_VERTEX );
-    shader_t fs = survReadShader ( pl->rootwin, "triangle.fragment.glsl", SHADER_TYPE_FRAGMENT );
-
-    /* Make your shader program program from whatever you want shaders */
-    data->program = survCreateProgramFrom ( pl->rootwin, 2, vs, fs );
-    
-    /* Don't forget to cleanup your shaders */
-    survDestroyShader ( pl->rootwin, vs );
-    survDestroyShader ( pl->rootwin, fs );
+    setupParams(data);
 
     // Define your own 
     static const Vertex vertices[] = {
@@ -142,36 +153,53 @@ static void onInit ( Payload* pl ) {
         { {  0.5f, -0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f } },
         { {  0.0f,  0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f } },
     };
-    
-    /* Attributes for render object: */
-    /* Matches `layout (location=locid) in ...` at shaders */
-    static const vertexattrib_t attribs[] = {
-        { 0, 3, SURV_TYPE_FLOAT, false, offsetof ( Vertex, pos ) },
-        { 1, 3, SURV_TYPE_FLOAT, false, offsetof ( Vertex, color ) },
-    };
-    /* offsetof to get stride of attrib data in array buffer */
 
-    /* Make your own triangle */
-    survSpawnRenderObject ( &data->triangle, pl->rootwin );
-    survRenderObjectSetData (
-        pl->rootwin, data->triangle,
-        vertices, sizeof ( Vertex ), 3,
-        NULL, 0,
-        attribs, 2,
-        SURV_DRAW_TRIANGLES, SURV_USAGE_STATIC_DRAW
-    );
+    SurvVertexAttribute attrs[] = {
+		{0, 0, SURV_VERTEX_VEC3, offsetof(Vertex, pos)},
+		{1, 0, SURV_VERTEX_VEC3, offsetof(Vertex, color)},
+	};
+	survSetVertexAttributes(attrs, 2);
+    
+	static const SurvVertexBinding bind = {
+		.binding = 0,
+		.stride = sizeof(Vertex),
+		.rate = SURV_INPUT_RATE_VERTEX
+	};
+    
+	survSetVertexBindings(&bind, 1);
+    
+	data->trianglemat = survCreateMaterial();
+
+    
+	survSetupMaterialBinding ( payload->rootwin, data->trianglemat, 1,
+		(SurvMaterialBinding) { 0, SURV_DESCRIPTOR_UNIFORM_BUFFER, SURV_SHADER_STAGE_VERTEX_BIT }
+	);
+
+	survSetupMaterialShader ( payload->rootwin, data->trianglemat, 2,
+		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT,	"main",	TRIANGLE_VERTEX		},
+		(Shader) { SURV_SHADER_STAGE_FRAGMENT_BIT,	"main",	TRIANGLE_FRAGMENT	}
+	);
+    
+	data->vertexcount = sizeof(vertices) / sizeof(Vertex);
+
+    // ubo
+	survBufferCreate(&data->triangleubo, sizeof(struct TriangleUBO), SURV_BUFFER_USAGE_UNIFORM | SURV_BUFFER_USAGE_WRITE);
+
+    // VBO
+	survBufferCreate(&data->trianglevbo, sizeof(vertices), SURV_BUFFER_USAGE_VERTEX | SURV_BUFFER_USAGE_WRITE);
+    // Immediate writing vertices
+	survBufferWrite(data->trianglevbo, vertices, 0, sizeof(vertices));
+
+    survMaterialSetUniform(data->trianglemat, 0, data->triangleubo, 0, sizeof(struct TriangleUBO));
 }
 
 static void onUpdate ( Payload* pl ) {
     GameState* data = pl->ptr;
-
-    if ( survWindowShouldClose ( pl->rootwin ) ) {
-        survStopPlay ( );
-        return;
-    }
-
     // Spinning 90 degrees per second
-    data->angle += glm_rad ( 90.0f ) * (float)pl->delta;
+	float dt = (float) payload->delta;
+	data->time_acc += dt;
+	data->angle += glm_rad ( 90.0f ) * dt;
+	data->pos.x = sinf ( data->time_acc * 2.0f ) * 1.2f;
 }
 
 static void onRender ( Payload* pl ) {
@@ -181,23 +209,26 @@ static void onRender ( Payload* pl ) {
     mat4s view  = glms_lookat ( data->campos, (vec3s){{ 0.0f, 0.0f, 0.0f }}, (vec3s){{ 0.0f, 1.0f, 0.0f }} );
     mat4s proj  = glms_perspective ( glm_rad ( 60.0f ), (float)DEFAULT_WIDTH / (float)DEFAULT_HEIGHT, 0.1f, 100.0f );
 
-    survWindowClear ( pl->rootwin );
+    struct TriangleUBO ubo = {
+		.model = model,
+		.view = view,
+		.projection = proj
+	};
 
-    /* Setting uniforms */
-    survSpSetMat4 ( pl->rootwin, data->program, "u_Model",      (const float*)model.raw );
-    survSpSetMat4 ( pl->rootwin, data->program, "u_View",       (const float*)view.raw );
-    survSpSetMat4 ( pl->rootwin, data->program, "u_Projection", (const float*)proj.raw );
-
-    survRenderObjectDraw ( pl->rootwin, data->triangle, data->program );
-    survWindowSwapBuffers ( pl->rootwin );
+	survBufferWrite(data->triangleubo, &ubo, 0, sizeof(ubo));
+    
+	survSetCurrentMaterial(payload->rootwin, data->trianglemat);
+	survDrawVertices(payload->rootwin, data->trianglevbo, data->vertexcount);
 }
 
 static void onTerminate ( Payload* pl ) {
     GameState* data = pl->ptr;
 
-    survDropRenderObject ( pl->rootwin, data->triangle );
-    survDestroyProgram ( pl->rootwin, data->program );
-    survDestroyWindow ( pl->rootwin );
+	survBufferDestroy(&data->trianglevbo);
+	survBufferDestroy(&data->triangleubo);
+	survDestroyMaterial(data->trianglemat);
+	survDestroyTexture(&data->triangletex);
+	data->trianglemat = NULL;
 }
 
 static const Scene main_scene = {
@@ -210,7 +241,6 @@ static const Scene main_scene = {
 
 int preinit ( void ) {
     /* Initializes user-defined systems, loads current scene, sets title */
-    survSetTitle ( "Example window" );
     survLoadScene ( &main_scene );
     return OK;
 }
