@@ -15,6 +15,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(SURV_DEBUG              OFF     CACHE BOOL      "Enable or disable debug build")
 set(SURV_BUILD_EXAMPLES     OFF     CACHE BOOL      "Enable examples building")
+set(SURV_BUILD_CXX_EXAMPLES OFF     CACHE BOOL      "Enable C++ examples building")
 set(SURV_INTERNAL_HEADERS   OFF     CACHE BOOL      "Enable internal headers. Available at '**/*.(c|h)'")
 
 set(CGLM_SHARED         OFF         CACHE BOOL      "" FORCE)
@@ -73,4 +74,8 @@ add_library(${PROJECT_NAME} ALIAS core)
 
 if ( SURV_BUILD_EXAMPLES )
     add_subdirectory(examples)
+endif()
+
+if ( SURV_BUILD_CXX_EXAMPLES )
+    add_subdirectory(cppexamples)
 endif()

@@ -1,0 +1,10 @@
+set(TRIANGLETEST_EXAMPLE OFF CACHE BOOL "Triangletest example")
+set(ECSUSAGE_EXAMPLE OFF CACHE BOOL "ecsusage example")
+
+add_subdirectory(emptywin)
+if (TRIANGLETEST_EXAMPLE)
+	add_subdirectory(triangletest)
+endif()
+if (ECSUSAGE_EXAMPLE)
+	add_subdirectory(ecsusage)
+endif()

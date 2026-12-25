@@ -1,8 +1,11 @@
 #ifndef SURV_INPUT_H
 #define SURV_INPUT_H
 
-
 #include "surv/common.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 enum SurvKey {
     SURV_KEY_SPECIAL = 256,
@@ -89,5 +92,10 @@ int survUploadHandlers ( const EventHandler* array, usize count );
 typedef void ( *keyhandlerfn )( const InputEventKey* event );
 typedef void ( *mousebuttonhandlerfn )( const InputEventMouseButton* event );
 typedef void ( *mousemotionhandlerfn )( const InputEventMouseMotion* event );
- */
+*/
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* SURV_INPUT_H */

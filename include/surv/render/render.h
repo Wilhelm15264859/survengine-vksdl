@@ -5,6 +5,10 @@
 #include "surv/render/window.h"
 #include "surv/common.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 
 typedef struct {
     u32 location;
@@ -55,5 +59,9 @@ VkSwapchainKHR createSwapchainKHR(
     u32* extentHeight,
     u32* imageCount
 );
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* SURV_RENDER_H */
