@@ -1,173 +1,162 @@
 #include <stddef.h>
+#include <stdlib.h>
 #include <stdbool.h>
 
 #include "render.h"
 #include "texture.h"
+#include "window.h"
+#include "ssbo.h"
 
 #include "stb/image.h"
 
 #include "surv/common.h"
 
 #include "surv/render/texture.h"
+#include "surv/render/ssbo.h"
 
-static GLuint tex_ids[TEXTURE_MAX * WINDOW_MAX] = { 0 };
-static unsigned int widths[TEXTURE_MAX * WINDOW_MAX] = { 0 };
-static unsigned int heights[TEXTURE_MAX * WINDOW_MAX] = { 0 };
+static int survGetTexture(const char* file_name, SurvTexture* ptexture) {
+    int width, height, channels;
+    u8* pixels = stbi_load(file_name, &width, &height, &channels, STBI_rgb_alpha);
 
-static texture_t tex_last[WINDOW_MAX] = {
-	TEXTURE_MAX * 0,
-	TEXTURE_MAX * 1,
-	TEXTURE_MAX * 2,
-	TEXTURE_MAX * 3,
-	TEXTURE_MAX * 4,
-	TEXTURE_MAX * 5,
-	TEXTURE_MAX * 6,
-	TEXTURE_MAX * 7,
-	TEXTURE_MAX * 8,
-	TEXTURE_MAX * 9,
-	TEXTURE_MAX * 10,
-	TEXTURE_MAX * 11,
-	TEXTURE_MAX * 12,
-	TEXTURE_MAX * 13,
-	TEXTURE_MAX * 14,
-	TEXTURE_MAX * 15,
+    if (pixels == NULL)
+        return FAIL;
+
+    usize size = (usize)width * height * 4;
+
+    ptexture->width = width;
+    ptexture->height = height;
+    ptexture->channels = channels;
+    ptexture->size = size;
+    ptexture->buffer = pixels;
+
+    return OK;
 };
-static unsigned int gapcount[WINDOW_MAX] = { 0 };
 
-static GLint getFilter ( enum TextureFilter filter ) {
-	switch (filter)
-	{
-	default:
-	case SURV_FILTER_LINEAR:	return GL_LINEAR;
-	case SURV_FILTER_NEAREST:	return GL_NEAREST;
-	}
+static int uploadTexture(VkBuffer src, const SurvTexture* texture) {
+    RenderEngine* engine = getRenderEngine();
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    VkFence fence = VK_NULL_HANDLE;
+    int result = FAIL;
+
+    VkCommandBufferAllocateInfo cmd_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = engine->cmd_pool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1
+    };
+    if (vkAllocateCommandBuffers(engine->device, &cmd_info, &cmd) != VK_SUCCESS)
+        return FAIL;
+
+    VkFenceCreateInfo fence_info = {
+        .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO
+    };
+    if (vkCreateFence(engine->device, &fence_info, NULL, &fence) != VK_SUCCESS)
+        goto cleanup;
+
+    VkCommandBufferBeginInfo begin_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+    };
+    if (vkBeginCommandBuffer(cmd, &begin_info) != VK_SUCCESS)
+        goto cleanup;
+
+    cmdPipelineBarrier2(
+        cmd,
+        texture->image,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
+    );
+
+    VkBufferImageCopy region = {
+        .bufferOffset = 0,
+        .bufferRowLength = 0,
+        .bufferImageHeight = 0,
+        .imageSubresource = {
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .mipLevel = 0,
+            .baseArrayLayer = 0,
+            .layerCount = 1
+        },
+        .imageOffset = {0, 0, 0},
+        .imageExtent = {(u32)texture->width, (u32)texture->height, 1}
+    };
+    vkCmdCopyBufferToImage(
+        cmd,
+        src,
+        texture->image,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        1,
+        &region
+    );
+
+    cmdPipelineBarrier2(
+        cmd,
+        texture->image,
+        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+    );
+
+    if (vkEndCommandBuffer(cmd) != VK_SUCCESS)
+        goto cleanup;
+
+    if (queueSubmit2(
+        engine->graphic_queue,
+        cmd,
+        VK_NULL_HANDLE,
+        VK_NULL_HANDLE,
+        fence
+    ) != VK_SUCCESS) goto cleanup;
+
+    if (vkWaitForFences(engine->device, 1, &fence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+        vkDeviceWaitIdle(engine->device);
+        goto cleanup;
+    }
+
+    result = OK;
+
+cleanup:
+    vkDestroyFence(engine->device, fence, NULL);
+    vkFreeCommandBuffers(engine->device, engine->cmd_pool, 1, &cmd);
+    return result;
 }
 
-static GLint getWrap ( enum TextureWrap wrap ) {
-	switch (wrap)
-	{
-	default:
-	case SURV_WRAP_REPEAT: 		return GL_REPEAT;
-	case SURV_WRAP_CLAMP_TO_EDGE:	return GL_CLAMP_TO_EDGE;
-	}
-} 
+int survSpawnTexture(Window* window, const char* file_name, SurvTexture** ptexture) {
+    if (window == NULL || file_name == NULL || ptexture == NULL)
+        return FAIL;
 
-int  survSpawnTextureFromFile ( texture_t* texture, size_t window, const char* path, enum TextureFilter filter, enum TextureWrap wrap ) {
-	if ( !texture || !path || window >= WINDOW_MAX ) return FAIL;
-	
-	GladGLContext* gl = NULL;
-	if ( windowGetContext ( &gl, window ) == FAIL ) return FAIL;
-	
-	unsigned int start = TEXTURE_MAX * window;
-	unsigned int idx = 0;
-	int found_gap = 0;
-	
-	if ( gapcount[window] > 0 ) {
-		for ( unsigned int i = 0; i < tex_last[window] - start; i++ ) {
-			if ( tex_ids[start + i] == 0 ) {
-				idx = start + i;
-				found_gap = 1;
-				break;
-			}
-		}
-	}
-	if ( !found_gap ) {
-		if ( tex_last[window] >= TEXTURE_MAX * ( window + 1 ) ) return FAIL;
-		idx = tex_last[window];
-	}
+    SurvTexture* texture = calloc(1, sizeof(SurvTexture));
+    if (texture == NULL)
+        return FAIL;
 
-	int w = 0, h = 0, channels = 0;
-	stbi_set_flip_vertically_on_load ( 1 );
-	unsigned char* pixels = stbi_load ( path, &w, &h, &channels, 0 );
-	if ( !pixels ) return FAIL;
-	GLenum format = GL_RGB;
-	GLenum internal_format = GL_RGB8;
-	if (channels == 4) {
-		format = GL_RGBA;
-		internal_format = GL_RGBA8;
-	} else if (channels == 1) {
-		format = GL_RED;
-		internal_format = GL_R8;
-	} else if (channels != 3) {
-		stbi_image_free ( pixels );
-		return FAIL;
-	}
-	gl->GenTextures ( 1, &tex_ids[idx] );
-	if ( tex_ids[idx] == 0 ) {
-		stbi_image_free ( pixels );
-		return FAIL;
-	}
-	gl->BindTexture ( GL_TEXTURE_2D, tex_ids[idx] );
-	
-	GLint min_filter = ( filter == SURV_FILTER_LINEAR ) ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_NEAREST;
-	GLint mag_filter = getFilter ( filter );
-	
-	GLint gl_wrap = getWrap ( wrap );
+    if (survGetTexture(file_name, texture) != OK) {
+        free(texture);
+        return FAIL;
+    }
 
-	gl->TexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter );
-	gl->TexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter );
+    SurvAllocation src = NULL;
+    if (survGSrcMalloc(window, texture->size, &src) != OK) {
+        stbi_image_free(texture->buffer);
+        free(texture);
+        return FAIL;
+    }
+    survGMemCpy(src, texture->buffer, texture->size);
+    stbi_image_free(texture->buffer);
+    texture->buffer = NULL;
 
-	gl->TexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, gl_wrap );
-	gl->TexParameteri ( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, gl_wrap );
+    if (survGImageMalloc(window, texture) != OK) {
+        survGFree(src);
+        free(texture);
+        return FAIL;
+    }
 
-	gl->PixelStorei ( GL_UNPACK_ALIGNMENT, 1 );
-	gl->TexImage2D ( GL_TEXTURE_2D, 0, internal_format, w, h, 0, format, GL_UNSIGNED_BYTE, pixels );
-	gl->GenerateMipmap ( GL_TEXTURE_2D );
+    int res = uploadTexture(src->buffer, texture);
+    survGFree(src);
+    if (res != OK) {
+        survGImageFree(texture);
+        free(texture);
+        return FAIL;
+    }
 
-	gl->BindTexture ( GL_TEXTURE_2D, 0 );
-	stbi_image_free ( pixels );
-
-	widths[idx]  = (unsigned int) w;
-	heights[idx] = (unsigned int) h;
-	if ( !found_gap ) tex_last[window]++;
-	else gapcount[window]--;
-
-	*texture = idx + 1;
-	return OK;
-}
-void survDropTexture ( size_t window, texture_t texture ) {
-	if ( window >= WINDOW_MAX || texture <= TEXTURE_MAX * window || texture > TEXTURE_MAX * ( window + 1 ) ) return;
-
-	GladGLContext* gl = NULL;
-	if ( windowGetContext ( &gl, window ) == FAIL ) return;
-	if ( tex_ids[texture - 1] == 0 ) return;
-	gl->DeleteTextures ( 1, &tex_ids[texture - 1] );
-	tex_ids[texture - 1] = 0;
-	widths[texture - 1] = 0;
-	heights[texture - 1] = 0;
-	
-	gapcount[window] ++;
-}
-int  survTextureBind ( size_t window, texture_t texture, unsigned int slot ) {
-	if ( window >= WINDOW_MAX ||
-		texture <= TEXTURE_MAX * window ||
-		texture > TEXTURE_MAX * ( window + 1 ) ||
-		slot >= 32
-	) return FAIL;
-
-	GLuint id = tex_ids[texture - 1];
-	if ( id == 0 ) return FAIL;
-
-	GladGLContext* gl = NULL;
-	if ( windowGetContext ( &gl, window ) == FAIL ) return FAIL;
-
-	gl->ActiveTexture ( GL_TEXTURE0 + slot );
-	gl->BindTexture ( GL_TEXTURE_2D, id );
-	return OK;
-}
-
-unsigned int survTextureGetWidth ( texture_t texture ) {
-	if (texture == 0 || texture > TEXTURE_MAX * WINDOW_MAX ) return 0;
-	return widths[texture - 1];
-}
-unsigned int survTextureGetHeight ( texture_t texture ) {
-	if (texture == 0 || texture > TEXTURE_MAX * WINDOW_MAX ) return 0;
-	return heights[texture - 1];
-}
-
-/* ENGINE */
-
-GLuint getTextureId ( texture_t texture ) {
-	if (texture == 0 || texture > TEXTURE_MAX * WINDOW_MAX ) return 0;
-	return tex_ids[texture - 1];
+    *ptexture = texture;
+    return OK;
 }
