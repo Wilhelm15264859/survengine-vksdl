@@ -13,7 +13,7 @@ endif()
 
 set(GEN_SHADER_C_SCRIPT "${CMAKE_BINARY_DIR}/cmake_gen_shader_c.cmake")
 file(WRITE "${GEN_SHADER_C_SCRIPT}" [=[
-file(WRITE "${OUT_C}" "#include \"shaders.h\"\n\n")
+file(WRITE "${OUT_C}" "#include \"${TARGET_NAME}.h\"\n\n")
 string(REPLACE "|" ";" SPV_LIST "${SPV_FILES}")
 string(REPLACE "|" ";" VAR_LIST "${VAR_NAMES}")
 list(LENGTH SPV_LIST COUNT)
@@ -38,7 +38,7 @@ endforeach()
 function(add_shaders TARGET_NAME)
 	set(SHADER_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}")
 	set(DEP_DIR "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_deps")
-	set(HEADER_FILE "${SHADER_BUILD_DIR}/shaders.h")
+	set(HEADER_FILE "${SHADER_BUILD_DIR}/${TARGET_NAME}.h")
 	set(SOURCE_FILE "${SHADER_BUILD_DIR}/${TARGET_NAME}.c")
 
 	set(H_CONTENT "#pragma once\n#include <stddef.h>\n#include <stdint.h>\n\n")
@@ -72,8 +72,10 @@ function(add_shaders TARGET_NAME)
 			VERBATIM
 		)
 		list(APPEND SPIRV_OUTPUTS "${SPIRV_FILE}")
+		string(REGEX REPLACE "\\.(glsl|spv)$" "" CLEAN_NAME "${SHADER_NAME}")
+		
+		string(REGEX REPLACE "[^a-zA-Z0-9_]" "_" VAR_NAME "${CLEAN_NAME}")
 
-		string(REPLACE "." "_" VAR_NAME "${SHADER_NAME}.spv")
 		list(APPEND VAR_NAMES "${VAR_NAME}")
 		string(APPEND H_CONTENT
 			"extern const char* const ${VAR_NAME};\n"
@@ -91,6 +93,7 @@ function(add_shaders TARGET_NAME)
 		COMMAND ${CMAKE_COMMAND}
 				-DSPV_FILES=${SPV_STR}
 				-DVAR_NAMES=${VAR_STR}
+				-DTARGET_NAME=${TARGET_NAME}
 				-DOUT_C=${SOURCE_FILE}
 				-P "${GEN_SHADER_C_SCRIPT}"
 		DEPENDS ${SPIRV_OUTPUTS} "${GEN_SHADER_C_SCRIPT}"

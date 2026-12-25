@@ -11,6 +11,11 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
+#define SURV_MAKE_VERSION(major, minor, patch)\
+        ((((uint32_t)(major)) << 22U)        |\
+         (((uint32_t)(minor)) << 12U)        |\
+          ((uint32_t)(patch)))
+
 /* Types */
 typedef size_t   usize;
 typedef uint8_t  u8;

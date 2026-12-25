@@ -1,12 +1,6 @@
 /* STD */
 #include <stdbool.h>
-#include <string.h>
 #include <stdlib.h>
-
-/* EXTERNAL */
-#include "SDL3/SDL.h"
-#include "SDL3/SDL_vulkan.h"
-#include "vulkan/vulkan.h"
 
 /* PUBLIC */
 #include "surv/common.h"
@@ -16,12 +10,7 @@
 #include "window.h"
 #include "render.h"
 
-#define WINDOW_PAYLOAD_MAX 128
-
-/* WINDOW PAYLOAD */
-/*
-    RENDER_OBJECT_COUNT = (ushort) 0
-*/
+static int window_count = 0;
 
 /*!
     \brief Spawns window
@@ -57,6 +46,7 @@ int survSpawnWindow(Window** pwindow, const char* name, unsigned int width, unsi
         return FAIL;
     }
     *pwindow = window;
+    window_count ++;
     return OK;
 }
 
@@ -73,4 +63,10 @@ int survDestroyWindow(Window* window) {
     SDL_DestroyWindow(window->source_win);
     free(window);
     return OK;
+}
+
+/* INTERNAL */
+
+int getWindowCount ( void ) {
+    return window_count;
 }

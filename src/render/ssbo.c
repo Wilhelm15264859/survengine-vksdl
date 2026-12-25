@@ -7,6 +7,7 @@
 #include "surv/render/ssbo.h"
 
 /* Local */
+#include "window.h"
 #include "ssbo.h"
 #include "render.h"
 
@@ -14,7 +15,7 @@ int survGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
     if (!pstorage)
         return FAIL;
 
-    StorageAllocation* out_storage = calloc(0, sizeof(StorageAllocation));
+    StorageAllocation* out_storage = calloc(1, sizeof(StorageAllocation));
     out_storage->window = window;
 
     VkBufferCreateInfo buffer_info = {
@@ -31,7 +32,7 @@ int survGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
     };
 
     VkResult res = vmaCreateBuffer(
-        window->allocator,
+        getRenderEngine()->allocator,
         &buffer_info,
         &alloc_info,
         &out_storage->buffer,
@@ -48,10 +49,10 @@ int survGMalloc(Window* window, usize size, StorageAllocation** pstorage) {
 }
 
 void survGFree(StorageAllocation* storage) {
-    vmaDestroyBuffer(storage->window->allocator, storage->buffer, storage->allocation);
+    vmaDestroyBuffer(getRenderEngine()->allocator, storage->buffer, storage->allocation);
 }
 
 void survGMemCpy(StorageAllocation* storage, void* src, usize size) {
     memcpy(storage->info.pMappedData, src, size);
-    vmaFlushAllocation(storage->window->allocator, storage->allocation, 0, size);
+    vmaFlushAllocation(getRenderEngine()->allocator, storage->allocation, 0, size);
 }

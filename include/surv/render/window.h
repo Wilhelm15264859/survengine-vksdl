@@ -18,8 +18,6 @@
 #define DEFAULT_SIZE ((Vector2) {DEFAULT_WIDTH, DEFAULT_HEIGHT})
 #define DEFAULT_RECT ((Rect2) { {0, 0}, DEFAULT_SIZE})
 
-typedef struct Vertex Vertex;
-
 typedef struct Window Window;
 
 typedef struct {

@@ -28,6 +28,13 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+void survSetApplicationName(const char* name);
+const char* survGetApplicationName(void);
+
+void survSetApplicationVersion(unsigned int major, unsigned int minor, unsigned int patch);
+unsigned int survGetApplicationVersion(void);
+
 void survLoadScene ( const Scene* );
 void survSetExitCode ( int code );
 void survStopPlay ( void );
