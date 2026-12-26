@@ -66,6 +66,9 @@ if (UNIX)
     target_link_libraries(survcore PUBLIC m)
 endif()
 
+if (SURV_ENGINE_FRAMEWORK)
+    target_compile_definitions(survcore PRIVATE ENGINE_FRAMEWORK)
+endif()
 add_library(${PROJECT_NAME} ALIAS survcore)
 
 #
