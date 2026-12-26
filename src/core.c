@@ -22,6 +22,41 @@
 static const char* appname = "surv-app";
 static unsigned int appversion = SURV_MAKE_VERSION(0, 0, 1);
 
+void survSetApplicationName(const char* name) {
+    appname = name;
+}
+const char* survGetApplicationName(void) {
+    return appname;
+}
+void survSetApplicationVersion(unsigned int major, unsigned int minor, unsigned int patch) {
+    appversion = SURV_MAKE_VERSION(major, minor, patch);
+}
+unsigned int survGetApplicationVersion( void ) {
+    return appversion;
+}
+#ifndef ENGINE_FRAMEWORK
+int survInitWindower() {
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        fprintf( stderr, "Failed to init SDL\n");
+        return FAIL;
+    }
+    return OK;
+}
+int survRenderInit() {
+    if (initVulkan ( ) == FAIL) {
+        fprintf( stderr, "Failed to init Vulkan\n");
+        return FAIL;
+    }
+    return OK;
+}
+void survDestroyWindower() {
+    SDL_Quit();
+}
+void survRenderDestroy() {
+    destroyVulkan ( );
+}
+#endif /* !ENGINE_FRAMEWORK */
+#ifdef ENGINE_FRAMEWORK
 static struct {
     int status;
     int playing;
@@ -38,7 +73,6 @@ static struct {
 
 extern int preinit ( void );
 extern void postterminate ( void );
-extern void postterminate ( void );
 
 void survLoadScene ( const Scene* scene ) {
     state.nextScene = scene;
@@ -52,18 +86,6 @@ void survStopPlay ( void ) {
 
 void survSetTitle ( const char _title[64] ) {
     memcpy(state.title, _title, MIN(strlen(_title), 64));
-}
-void survSetApplicationName(const char* name) {
-    appname = name;
-}
-const char* survGetApplicationName(void) {
-    return appname;
-}
-void survSetApplicationVersion(unsigned int major, unsigned int minor, unsigned int patch) {
-    appversion = SURV_MAKE_VERSION(major, minor, patch);
-}
-unsigned int survGetApplicationVersion( void ) {
-    return appversion;
 }
 static void pollEvents ( void ) {
     SDL_Event event;
@@ -116,15 +138,8 @@ static void applyScene ( void ) {
 }
 
 int main ( int argc, const char* argv[] ) {
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        fprintf( stderr, "Failed to init SDL\n");
-        return -1;
-    }
+    survInitWindower();
     state.status = preinit ( );
-    if (initVulkan ( ) == FAIL) {
-        fprintf( stderr, "Failed to init Vulkan\n");
-        return FAIL;
-    }
     stbi_set_flip_vertically_on_load(true);
     if ( survRSpawnWindow ( &state.payload.rootwin, state.title, DEFAULT_WIDTH, DEFAULT_HEIGHT, 0, 0 ) != OK ) {
 		return FAIL;
@@ -132,7 +147,6 @@ int main ( int argc, const char* argv[] ) {
     if (state.status != 0) {
         state.playing = 0;
     }
-
 
 	survRSetupMaterialShader(state.payload.rootwin, state.payload.rootwin->default_material, 2,
 		(Shader) { SURV_SHADER_STAGE_VERTEX_BIT, "main", (File) {default_vertex, default_vertex_size}},
@@ -172,7 +186,9 @@ int main ( int argc, const char* argv[] ) {
     state.payload.rootwin->default_material = NULL;
     postterminate ( );
     survRDestroyWindow( state.payload.rootwin );
-    destroyVulkan ( );
-    SDL_Quit();
+    survRenderDestroy();
+    survDestroyWindower();
     return state.status;
 }
+#endif /* ENGINE_FRAMEWORK */
+
