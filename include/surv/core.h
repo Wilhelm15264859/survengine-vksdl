@@ -4,6 +4,7 @@
 #include "surv/common.h"
 #include "surv/render/window.h"
 
+#ifdef ENGINE_FRAMEWORK
 typedef struct {
     double delta;
     Window* rootwin;
@@ -22,6 +23,7 @@ typedef struct {
     sceneUpdate update;
     sceneRender render;
 } Scene;
+#endif /* ENGINE_FRAMEWORK */
 
 /* Functions */
 
@@ -35,10 +37,20 @@ const char* survGetApplicationName(void);
 void survSetApplicationVersion(unsigned int major, unsigned int minor, unsigned int patch);
 unsigned int survGetApplicationVersion(void);
 
+#ifdef ENGINE_FRAMEWORK
 void survLoadScene ( const Scene* );
 void survSetExitCode ( int code );
 void survStopPlay ( void );
 void survSetTitle ( const char _title[64] );
+#endif /* ENGINE_FRAMEWORK */
+
+#ifndef ENGINE_FRAMEWORK
+int survInitWindower( void );
+int survRenderInit( void );
+
+void survDestroyWindower( void );
+void survRenderDestroy( void );
+#endif /* ENGINE_FRAMEWORK */
 
 #ifdef __cplusplus
 }

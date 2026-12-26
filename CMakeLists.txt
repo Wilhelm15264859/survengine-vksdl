@@ -16,6 +16,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(SURV_DEBUG              OFF     CACHE BOOL      "Enable or disable debug build")
 set(SURV_BUILD_EXAMPLES     OFF     CACHE BOOL      "Enable examples building")
 set(SURV_INTERNAL_HEADERS   OFF     CACHE BOOL      "Enable internal headers. Available at '**/*.(c|h)'")
+set(SURV_ENGINE_FRAMEWORK   ON      CACHE BOOL      "Enable framework mode")
 
 set(CGLM_SHARED         OFF         CACHE BOOL      "" FORCE)
 set(CGLM_STATIC         ON          CACHE BOOL      "" FORCE)
