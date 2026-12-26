@@ -36,13 +36,13 @@ add_subdirectory(src/render/external)
 
 add_shaders(default_shaders shaders/default.vertex.glsl shaders/default.fragment.glsl)
 
-add_library(surv_headers INTERFACE)
-target_include_directories(surv_headers INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
+add_library(survheaders INTERFACE)
+target_include_directories(survheaders INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
 if(SURV_INTERNAL_HEADERS)
-    target_include_directories(surv_headers INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>)
+    target_include_directories(survheaders INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>)
 endif()
 
-add_library(render src/render/window.c
+add_library(survrender src/render/window.c
     src/render/render.c
     src/render/material.c
     src/render/texture.c
@@ -50,22 +50,22 @@ add_library(render src/render/window.c
     src/render/buffer.c
 )
 
-target_compile_definitions(render PRIVATE ENGINE RENDER)
+target_compile_definitions(survrender PRIVATE ENGINE RENDER)
 
-target_link_libraries(render PUBLIC SDL3::SDL3 Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator PRIVATE surv_headers gl stb::image vma)
+target_link_libraries(survrender PUBLIC SDL3::SDL3 Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator PRIVATE survheaders gl stb::image vma)
 
-add_library(core
+add_library(survcore
     src/core.c
     src/input.c)
-target_compile_definitions(core PRIVATE ENGINE)
-target_link_libraries(core PUBLIC default_shaders)
-target_link_libraries(core PUBLIC surv_headers render cglm INTERFACE freeecs)
-target_link_libraries(core PRIVATE stb::image)
+target_compile_definitions(survcore PRIVATE ENGINE)
+target_link_libraries(survcore PUBLIC default_shaders)
+target_link_libraries(survcore PUBLIC survheaders survrender cglm INTERFACE freeecs)
+target_link_libraries(survcore PRIVATE stb::image)
 if (UNIX)
-    target_link_libraries(core PUBLIC m)
+    target_link_libraries(survcore PUBLIC m)
 endif()
 
-add_library(${PROJECT_NAME} ALIAS core)
+add_library(${PROJECT_NAME} ALIAS survcore)
 
 #
 # Examples

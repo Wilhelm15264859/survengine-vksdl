@@ -10,6 +10,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(VulkanMemoryAllocator)
 
-add_library(vma STATIC vma.cpp)
-target_link_libraries(vma PUBLIC GPUOpen::VulkanMemoryAllocator)
-target_link_libraries(vma PRIVATE surv_headers stdc++)
+add_library(survvma STATIC vma.cpp)
+target_link_libraries(survvma PUBLIC GPUOpen::VulkanMemoryAllocator)
+target_link_libraries(survvma PRIVATE survheaders stdc++)
