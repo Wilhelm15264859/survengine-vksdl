@@ -137,7 +137,7 @@ static VkVertexInputRate convertVertexInputRate(enum SurvVertexInputRate rate) {
     return (VkVertexInputRate) rate;
 }
 
-SurvMaterial* survCreateMaterial( void ) {
+SurvMaterial* survRCreateMaterial( void ) {
     return calloc(1, sizeof(SurvMaterial));
 }
 
@@ -179,7 +179,7 @@ static int makeShaderStages(
     return OK;
 }
 
-int survSetVertexBindings ( SurvVertexBinding* bindings, usize count ) {
+int survRSetVertexBindings ( SurvVertexBinding* bindings, usize count ) {
     if (bindings == NULL || count == 0) return FAIL;
     if (vert_bindings != NULL || vert_binding_count != 0) {
         free(vert_bindings);
@@ -195,7 +195,7 @@ int survSetVertexBindings ( SurvVertexBinding* bindings, usize count ) {
     }
     return OK;
 }
-int survSetVertexAttributes ( SurvVertexAttribute* attrs, usize count ) {
+int survRSetVertexAttributes ( SurvVertexAttribute* attrs, usize count ) {
     if ( attrs == NULL || count == 0) return FAIL;
     if (vert_attributes != NULL || vert_attribute_count != 0) {
         free(vert_attributes);
@@ -286,7 +286,7 @@ static int createPipeline(
     }
     return OK;
 }
-int survSetupMaterialShaderv(Window* window, SurvMaterial* material, usize count, Shader* shaders) {
+int survRSetupMaterialShaderv(Window* window, SurvMaterial* material, usize count, Shader* shaders) {
     if (window == NULL || material == NULL || shaders == NULL || count == 0) return FAIL;
     int rc = OK;
     
@@ -334,7 +334,7 @@ fail:
     if (stages) free(stages);
     return rc;
 }
-int survSetupMaterialShader(Window* window, SurvMaterial* material, usize count, ...) {
+int survRSetupMaterialShader(Window* window, SurvMaterial* material, usize count, ...) {
     if (window == NULL || material == NULL || count == 0) return FAIL;
     Shader* shaderdata = calloc(count, sizeof(Shader));
     
@@ -348,9 +348,9 @@ int survSetupMaterialShader(Window* window, SurvMaterial* material, usize count,
         shaderdata[i].stage = shader.stage;
     }
     va_end(args);
-    return survSetupMaterialShaderv(window, material, count, shaderdata);
+    return survRSetupMaterialShaderv(window, material, count, shaderdata);
 }
-int survSetupMaterialBindingv(
+int survRSetupMaterialBindingv(
     Window* window,
     SurvMaterial* material,
     usize count,
@@ -411,7 +411,7 @@ fail:
     return rc;
 }
 
-int survSetupMaterialBinding(
+int survRSetupMaterialBinding(
     Window* window,
     SurvMaterial* material,
     usize count, ...
@@ -428,15 +428,15 @@ int survSetupMaterialBinding(
         bindings[i].stage = binding.stage;
     }
     va_end(args);
-    return survSetupMaterialBindingv(window, material, count, bindings);
+    return survRSetupMaterialBindingv(window, material, count, bindings);
 }
 
-int survSetCurrentMaterial(Window* window, SurvMaterial* material) {
+int survRSetCurrentMaterial(Window* window, SurvMaterial* material) {
     if (!window) return FAIL;
     window->current_material = material;
     return OK;
 }
-int survMaterialSetUniform(
+int survRMaterialSetUniform(
     SurvMaterial* material,
     u32 binding,
     SurvVertexBuffer* buffer,
@@ -462,7 +462,7 @@ int survMaterialSetUniform(
     return OK;
 }
 
-int survMaterialSetTexture (
+int survRMaterialSetTexture (
     SurvMaterial* material,
     u32 binding,
     SurvTexture* texture
@@ -493,7 +493,7 @@ int survMaterialSetTexture (
     vkUpdateDescriptorSets(device, 1, &wds, 0, NULL);
     return OK;
 }
-void survDestroyMaterial(SurvMaterial* material) {
+void survRDestroyMaterial(SurvMaterial* material) {
     if (!material) return;
     VkDevice device = getRenderEngine()->device;
     VkDescriptorPool pool = getRenderEngine()->descriptor_pool;
